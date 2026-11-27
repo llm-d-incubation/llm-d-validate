@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import selectors
 import signal
@@ -17,6 +18,8 @@ from ..http.redact import scrub
 # How long a leader that refused the group kill may take to finish exiting. Measured on macOS
 # under load, an exiting leader became reapable within 0.1 s; this only bounds a real failure.
 EXIT_GRACE_SECONDS = 5.0
+# How often a registered client's exit is checked; each check waits for the registration lock.
+EXIT_POLL_SECONDS = 0.05
 
 
 # Only isolated pytest workers set this. Trusted clients have their own process
@@ -24,13 +27,58 @@ EXIT_GRACE_SECONDS = 5.0
 worker_directory: Path | None = None
 
 
+@contextlib.contextmanager
+def _registration_lock(directory: Path, worker: int):
+    """Hold while reaping or signalling a worker's registered clients.
+
+    A worker reaps a registered client only under this lock and retires its marker before
+    releasing it, so a marker seen under the lock names a group whose leader the worker has not
+    released. flock, unlike lockf, also excludes the worker's own watchdog thread.
+    """
+    import fcntl
+
+    descriptor = os.open(directory / f"registry-{worker}.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def _only_exiting_members(group: int) -> bool:
+    """After killpg's EPERM: whether the group's leader is ours and merely exiting or unreaped.
+
+    macOS refuses a group signal when no member can take it, as for exited, unreaped members,
+    yet still accepts a signal to that unreaped leader. A foreign or vanished leader cannot.
+    """
+    try:
+        os.kill(group, 0)
+    except OSError:
+        return False
+    return True
+
+
 def stop_worker_clients(directory: Path, worker: int) -> None:
+    """Stop every client the worker registered, then report the groups that could not be."""
     (directory / f"stopping-{worker}").touch()
+    refused = []
     for marker in directory.glob(f"client-{worker}-*"):
         group = int(marker.name.rsplit("-", 1)[1])
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(group, signal.SIGKILL)
-        marker.unlink(missing_ok=True)
+        with _registration_lock(directory, worker):
+            if not marker.exists():
+                continue  # retired: the worker has reaped it, so the ID may already be reused
+            try:
+                os.killpg(group, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                if not _only_exiting_members(group):
+                    refused.append(group)
+                    continue
+            marker.unlink(missing_ok=True)
+    if refused:
+        groups = ", ".join(map(str, sorted(refused)))
+        raise PermissionError(errno.EPERM, f"could not stop client process groups {groups}")
 
 
 @dataclass(frozen=True)
@@ -92,40 +140,71 @@ def run_process(
                         break
                 if problem:
                     break
-            if problem is None:
-                try:
-                    process.wait(timeout=max(0.01, timeout - (time.monotonic() - started)))
-                except subprocess.TimeoutExpired:
-                    problem = "client timeout"
+            if problem is None and not _wait(process, marker, started + timeout):
+                problem = "client timeout"
     finally:
-        # Kill descendants too, including ones that inherited pipes after the parent exited.
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        except PermissionError:
-            # macOS answers EPERM, not ESRCH, when no member of the group can take a signal:
-            # all are unreaped zombies or part-way through exiting, because the leader exited
-            # before we got here. There is nothing left to kill, and raising would replace the
-            # verdict (or the exception in flight) and skip the reap. A leader caught mid-exit
-            # is not reapable yet, so allow it a moment; one still running after that means
-            # the kill genuinely failed.
-            try:
-                process.wait(timeout=EXIT_GRACE_SECONDS)
-            except subprocess.TimeoutExpired:
-                still_running = True
-            else:
-                still_running = False
-            if still_running:
-                raise
-        process.wait()
+        with _registration(marker):
+            _stop(process)
+            process.wait()
+            _retire(marker)
         process.stdout.close()
         process.stderr.close()
-        if marker:
-            marker.unlink(missing_ok=True)
     return ProcessResult(
         process.returncode,
         scrub(buffers["stdout"].decode("utf-8", "replace")),
         scrub(buffers["stderr"].decode("utf-8", "replace")),
         problem,
     )
+
+
+def _registration(marker: Path | None):
+    if marker is None:
+        return contextlib.nullcontext()
+    return _registration_lock(marker.parent, os.getpid())
+
+
+def _retire(marker: Path | None) -> None:
+    if marker is not None:
+        marker.unlink(missing_ok=True)
+
+
+def _wait(process: subprocess.Popen, marker: Path | None, deadline: float) -> bool:
+    """Wait until the client exits; False at the deadline. A registered client is reaped only
+    together with retiring its registration, so cleanup never signals a PID this worker released."""
+    if marker is None:
+        try:
+            process.wait(timeout=max(0.01, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+    while True:
+        with _registration(marker):
+            if process.poll() is not None:
+                _retire(marker)
+                return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(EXIT_POLL_SECONDS)
+
+
+def _stop(process: subprocess.Popen) -> None:
+    # Kill descendants too, including ones that inherited pipes after the parent exited.
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        # macOS answers EPERM, not ESRCH, when no member of the group can take a signal:
+        # all are unreaped zombies or part-way through exiting, because the leader exited
+        # before we got here. There is nothing left to kill, and raising would replace the
+        # verdict (or the exception in flight) and skip the reap. A leader caught mid-exit
+        # is not reapable yet, so allow it a moment; one still running after that means
+        # the kill genuinely failed.
+        try:
+            process.wait(timeout=EXIT_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            still_running = True
+        else:
+            still_running = False
+        if still_running:
+            raise

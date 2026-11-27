@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import signal
 import subprocess
+import sys
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -20,6 +22,7 @@ import yaml
 from llmdv import execution
 from llmdv.cli import concurrent, verify_cmd
 from llmdv.cli.main import build_parser
+from llmdv.clients import process
 from llmdv.compare.diff import compare_window
 from llmdv.http import redact
 from tests.fakes import SRC, FakeFleet, FakeS3, FakeSlack, only_run, profile_yaml, run_llmdv, s3_env
@@ -196,6 +199,128 @@ def test_stop_reaps_peers_after_a_worker_timeout(tmp_path, monkeypatch):
     assert error.value is stuck.wait.side_effect
     assert (tmp_path / "stopping-1").exists()
     peer.wait.assert_called_once_with(timeout=5)
+
+
+def test_stop_reaps_peers_after_client_cleanup_fails(tmp_path, monkeypatch):
+    refused = PermissionError(errno.EPERM, "could not stop client process groups 3")
+
+    def stop_clients(directory, worker):
+        if worker == 1:
+            raise refused
+
+    monkeypatch.setattr(concurrent, "stop_worker_clients", stop_clients)
+    monkeypatch.setattr(os, "killpg", Mock())
+    first, peer = Mock(pid=1, returncode=None), Mock(pid=2, returncode=None)
+    with pytest.raises(PermissionError) as error:
+        concurrent._stop({Mock(): first, Mock(): peer}, tmp_path)
+    assert error.value is refused
+    peer.wait.assert_called_once_with(timeout=5)
+
+
+def _sleeper():
+    return [sys.executable, "-c", "import time; time.sleep(30)"]
+
+
+def test_client_cleanup_continues_past_refused_groups_then_reports(tmp_path, monkeypatch):
+    worker = os.getpid()
+    exited = subprocess.Popen(["true"], start_new_session=True)
+    live = subprocess.Popen(_sleeper(), start_new_session=True)
+    foreign = 999_999
+    real_killpg, real_kill = os.killpg, os.kill
+
+    def killpg(group, signum):
+        # macOS refuses a group of exited, unreaped members as it refuses one owned by another
+        # user. Only the second is a failure: the exited leader still accepts a signal.
+        if group in (exited.pid, foreign):
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+        real_killpg(group, signum)
+
+    def kill(pid, signum):
+        if pid == foreign:
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+        real_kill(pid, signum)
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    monkeypatch.setattr(os, "kill", kill)
+    for group in (exited.pid, foreign, live.pid):
+        (tmp_path / f"client-{worker}-{group}").touch()
+    try:
+        with pytest.raises(PermissionError, match=f"process groups {foreign}$"):
+            process.stop_worker_clients(tmp_path, worker)
+        assert live.wait(timeout=5) == -signal.SIGKILL
+        assert [marker.name for marker in tmp_path.glob("client-*")] == [
+            f"client-{worker}-{foreign}"
+        ]
+    finally:
+        live.kill()
+        live.wait()
+        exited.wait()
+
+
+def test_client_cleanup_cannot_signal_a_reaped_client_before_its_retirement(tmp_path, monkeypatch):
+    monkeypatch.setattr(process, "worker_directory", tmp_path)
+    runner = threading.current_thread()
+    cleanup = threading.Thread(target=process.stop_worker_clients, args=(tmp_path, os.getpid()))
+    signalled, boundary = [], []
+    real_killpg, real_unlink = os.killpg, Path.unlink
+
+    def killpg(group, signum):
+        if threading.current_thread() is cleanup:
+            signalled.append(group)  # never delivered: the OS may already have reused the PID
+        else:
+            real_killpg(group, signum)
+
+    def unlink(path, missing_ok=False):
+        if (
+            path.name.startswith("client-")
+            and threading.current_thread() is runner
+            and not boundary
+        ):
+            # Pause where the registration retires. Its leader must already be reaped here.
+            try:
+                os.waitpid(int(path.name.rsplit("-", 1)[1]), os.WNOHANG)
+            except ChildProcessError:
+                released = True
+            else:
+                released = False
+            cleanup.start()
+            cleanup.join(timeout=0.5)
+            boundary.append((released, cleanup.is_alive()))
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    result = process.run_process([sys.executable, "-c", "pass"], cwd=tmp_path, env={}, timeout=30)
+    cleanup.join(timeout=5)
+
+    assert result.code == 0
+    assert boundary == [(True, True)], "cleanup must wait while the reaped client retires"
+    assert not cleanup.is_alive()
+    assert signalled == []
+    assert not list(tmp_path.glob("client-*"))
+
+
+def test_client_cleanup_stops_a_running_registered_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(process, "worker_directory", tmp_path)
+    results = []
+    runner = threading.Thread(
+        target=lambda: results.append(
+            process.run_process(_sleeper(), cwd=tmp_path, env={}, timeout=60)
+        )
+    )
+    started = time.monotonic()
+    runner.start()
+    while not list(tmp_path.glob("client-*")):
+        assert time.monotonic() - started < 10, "the client never registered"
+        time.sleep(0.01)
+    process.stop_worker_clients(tmp_path, os.getpid())
+    runner.join(timeout=10)
+
+    assert not runner.is_alive()
+    # Stopped as a client, or refused by its launcher once cleanup had started.
+    assert results[0].code in (-signal.SIGKILL, 1)
+    assert time.monotonic() - started < 20
+    assert not list(tmp_path.glob("client-*"))
 
 
 def test_broken_parent_socket_stops_worker_and_clients(tmp_path, monkeypatch):

@@ -14,6 +14,7 @@ from llmdv.output import manifest
 from llmdv.output.local import RUN_STATE
 from llmdv.output.remote import IncompletePublication, parse_remote_uri, sink_for
 from llmdv.output.s3 import S3Sink
+from llmdv.output.source import UnsafeSource, source_files
 
 
 class MemoryS3:
@@ -111,6 +112,57 @@ def test_link_cannot_publish_private_worker_receipts(tmp_path, publication):
     with pytest.raises(ValueError, match="private run state"):
         sink.publish(run, "profile/run")
     assert objects() == {}
+
+
+def _crashed_concurrent_run(tmp_path):
+    """A run whose coordinator died: worker scratch left behind, and a plan to reconcile."""
+    run = tmp_path / "run"
+    scratch = run / RUN_STATE / "workers" / "tmp-eligible-0"
+    scratch.mkdir(parents=True)
+    external = tmp_path / "external.txt"
+    external.write_bytes(b"synthetic external content")
+    (scratch / "external").symlink_to(external)
+    (scratch / "dangling").symlink_to(scratch / "missing")
+    (scratch / "external-dir").symlink_to(tmp_path, target_is_directory=True)
+    os.mkfifo(scratch / "fifo")
+    (scratch / "receipt").write_bytes(b"private worker receipt")
+    row = {"run_id": "run", "nodeid": "a", "case_id": "suite.case", "outcome": "pass"}
+    (run / "results.jsonl").write_text(json.dumps(row) + "\n")
+    body = {
+        "run_id": "run",
+        "profile": {"name": "profile"},
+        "verification": {"exit_code": None},
+        "execution": {"pending_plan": ["a"], "unfinished": []},
+    }
+    (run / "outcome.json").write_text(json.dumps(body))
+    return run
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires FIFO support")
+def test_crashed_worker_scratch_does_not_block_publication(tmp_path):
+    run = _crashed_concurrent_run(tmp_path)
+    archive = tmp_path / "archive"
+
+    assert publish_cmd.publish_run(run, archive.as_uri(), None) == 0
+
+    published = archive / "profile" / "run"
+    assert json.loads((published / "results.jsonl").read_text())["nodeid"] == "a"
+    assert not (published / RUN_STATE).exists()
+    assert not (run / RUN_STATE / "workers").exists(), "recovery runs after validation"
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires FIFO support")
+@pytest.mark.parametrize("target", [RUN_STATE, f"{RUN_STATE}/workers/tmp-eligible-0/receipt"])
+def test_public_alias_into_crashed_worker_scratch_is_refused(tmp_path, target):
+    run = _crashed_concurrent_run(tmp_path)
+    (run / "alias").symlink_to(run / target)
+    archive = tmp_path / "archive"
+
+    with pytest.raises(UnsafeSource, match="private run state"):
+        source_files(run)
+    assert publish_cmd.publish_run(run, archive.as_uri(), None) == 5
+    assert not archive.exists()
+    assert (run / RUN_STATE / "workers").is_dir()
 
 
 def test_replaced_source_is_rechecked_before_upload(tmp_path, publication, monkeypatch):

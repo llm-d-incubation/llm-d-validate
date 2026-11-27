@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from .local import RUN_STATE
@@ -31,20 +32,28 @@ def source_path(run_dir: Path, relative: str) -> Path:
 
 
 def source_files(run_dir: Path) -> list[str]:
-    """Validate the entire tree before hashing or uploading any file.
+    """Validate the entire public tree before hashing or uploading any file.
 
-    Directory links are checked too, even though pathlib does not recurse into them.
+    Directory links are checked too, even though the walk does not recurse into them.
     Contained file links retain their published names and contents. Broken links fail
-    explicitly instead of silently disappearing from the manifest.
+    explicitly instead of silently disappearing from the manifest. Private run state is never
+    published, so only where it leads is checked, not its contents: a crashed worker can leave
+    links or sockets in its scratch. A public link into it is still refused.
     """
     root = run_dir.resolve(strict=True)
+    entries = []
+    for directory, subdirectories, names in os.walk(root):
+        if directory == os.fspath(root) and os.path.lexists(root / RUN_STATE):
+            source_path(root, RUN_STATE)
+            subdirectories[:] = [name for name in subdirectories if name != RUN_STATE]
+            names = [name for name in names if name != RUN_STATE]
+        entries += (Path(directory, name) for name in (*subdirectories, *names))
     files = []
-    for path in sorted(root.rglob("*")):
+    for path in sorted(entries):
         relative = path.relative_to(root).as_posix()
         target = source_path(root, relative)
         if target.is_file():
-            if path.relative_to(root).parts[0] != RUN_STATE:
-                files.append(relative)
+            files.append(relative)
         elif not target.is_dir():
             raise UnsafeSource(f"publication source is not a regular file: {relative!r}")
     return files

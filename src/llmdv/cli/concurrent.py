@@ -86,6 +86,7 @@ def _reap(proc, directory):
     finally:
         stop_worker_clients(directory, proc.pid)
     (directory / f"stopping-{proc.pid}").unlink(missing_ok=True)
+    (directory / f"registry-{proc.pid}.lock").unlink(missing_ok=True)
     return code
 
 
@@ -93,17 +94,18 @@ def _stop(children, directory):
     for proc in children.values():
         _signal_group(proc, signal.SIGTERM)
     deadline = time.monotonic() + 3
-    first_timeout = None
+    first_failure = None
     for channel, proc in children.items():
         with contextlib.suppress(OSError):
             channel.settimeout(max(0, deadline - time.monotonic()))
             channel.recv(1)
         try:
             _reap(proc, directory)
-        except subprocess.TimeoutExpired as exc:
-            first_timeout = first_timeout or exc
-    if first_timeout is not None:
-        raise first_timeout
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            # Stop every peer and its clients before reporting the first that could not be.
+            first_failure = first_failure or exc
+    if first_failure is not None:
+        raise first_failure
 
 
 def _stage(directory, stage, shards, common, slugs, nodes, secrets_fd):
