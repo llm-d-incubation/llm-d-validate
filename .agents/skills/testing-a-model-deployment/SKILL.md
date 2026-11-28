@@ -18,18 +18,18 @@ Never change the deployment while testing it. A fix to a deployment is someone e
 | The environment | prod, staging, test or canary, and whether others use it while you run |
 | The profile | a committed one, or "find or make one" |
 
-Then check what the person has ([`.agents/ENVIRONMENT.md`](../../ENVIRONMENT.md)): cluster access, the bucket, and where they keep each gateway's URL and key. Never ask for a key in the conversation; they load it into the shell. Read each ingress's `auth` declaration and confirm it matches the deployment. The shipped guide profiles use unauthenticated router access; another router endpoint may require credentials. The snippets below call a loaded gateway's values `GATEWAY_URL` and `GATEWAY_KEY`: `export GATEWAY_URL="$<their url variable>" GATEWAY_KEY="$<their key variable>"`.
+Then check what the person has ([`.agents/ENVIRONMENT.md`](../../ENVIRONMENT.md)): cluster access, the bucket, and where they keep each gateway's URL and key. Never ask for a key in the conversation; they load it into the shell. Read each ingress's `auth` declaration and confirm it matches the deployment. The shipped guide profiles use unauthenticated router access; another router endpoint may require credentials. The snippets below call a loaded gateway's values `GATEWAY_URL` and `GATEWAY_KEY`: map the user’s loaded variables to these names without displaying their values.
 
 ## 2. Find the endpoints if you were not given them
 
-Not every model is behind LiteLLM. Look in this order, read-only, and stop at the first that answers:
+Not every model is behind LiteLLM. Look in this order, read-only, and record which endpoints serve the requested model:
 
 1. **The LiteLLM gateways** the user has access to. For each, with its URL and key loaded:
    ```sh
-   curl -s -m 20 -H "Authorization: Bearer $GATEWAY_KEY" "$GATEWAY_URL/v1/models" \
-     | jq -r '[.data[].id | select(test("<model>"; "i"))] | join(" ")' 2>/dev/null || echo "(gateway error)"
+   curl --fail-with-body -sS -m 20 -H "Authorization: Bearer $GATEWAY_KEY" \
+     "$GATEWAY_URL/v1/models" -o models.json && jq -e '.data | map(.id)' models.json
    ```
-   An empty line means that gateway does not serve it; an error means the gateway is down, not that the model is absent. Ask which gateways (prod, staging, test, a canary) the user can reach.
+   Inspect a successful model list for the requested ID. An absent ID means it was not advertised to these credentials; it does not prove the gateway cannot route it. Authentication failures, unsupported listing, malformed responses and connection errors need separate diagnosis. Ask which gateways (prod, staging, test, a canary) the user can reach.
 2. **The deployment manifests**, if the user can point you to them. The router's Route host and the namespace are set there.
 3. **The cluster**, if the person has access to the one serving it: `kubectl get route -A | grep -i '<model>'` (or `oc`), or `kubectl -n <namespace> get route`. If no URL for the router turns up, ask the deployment owner which address to test (step 4); a profile can also declare local setup in `setup.requires` (see the `example-two-ingress.yaml` engine ingress).
 4. **A person.** If none of these finds it, ask the user or the deployment owner: "Where is <model> served, and which URL should I test (a gateway, the router route, or both)?" Do not guess a URL from a naming pattern.
@@ -51,12 +51,12 @@ curl -s -D - -o /dev/null -H "Authorization: Bearer $GATEWAY_KEY" -H 'content-ty
 curl -s -H "Authorization: Bearer $GATEWAY_KEY" "$GATEWAY_URL/v1/model/info" \
   | jq -r '.data[] | select(.model_name=="<gateway id>") | .litellm_params.model'   # the provider and engine-side name
 curl -s "$ROUTER_URL/v1/models" | jq -r '.data[].id'   # router: the engine's model id
-# The router has no version endpoint of its own: it forwards the path (it restricts none;
-# profiles/llm-d/parts/topology/standalone.yaml) and one engine replica answers, only on vLLM.
+# On the standalone vLLM topology, this path can be forwarded to an engine.
+# Other router configurations may not expose it.
 curl -s "$ROUTER_URL/version"
 ```
 
-Record: the gateway version, the engine build (`system_fingerprint`), and which backend the gateway forwards to (`x-litellm-model-api-base` or `/v1/model/info`; an internal URL, so describe it, never commit it). An HTML 503 from a gateway is its route being down, not the model: stop and report it.
+Record the version and routing evidence available, including `system_fingerprint`, backend headers or `/v1/model/info` where supported. Internal backend URLs must not be committed. An HTML 503 is an availability symptom; inspect response headers and logs before attributing it to a route, gateway or backend.
 
 ## 4. Choose the profile
 
@@ -67,7 +67,7 @@ Record: the gateway version, the engine build (`system_fingerprint`), and which 
 | GLM-5.3, DeepSeek-V4.1-Flash-1017 or Muse matching the composed examples | choose a combination in [custom-llm-d](../../../profiles/examples/custom-llm-d/README.md), check its declarations, and begin with `--test-set smoke`; parts are not runnable profiles |
 | One for the model through another layer | copy it to `<system>/<model>.local.yaml` and change what differs: `kind`, `auth`, `model.public_id`, `health_path`, `rate_limited`, the surfaces |
 | A gateway and the router for the same model | a two-ingress `.local.yaml`: the gateway profile plus a `kind: router` ingress (below); `llmdv` then reports each layer as a column and attributes differences |
-| Nothing for this model | [writing-an-infra-profile](../writing-an-infra-profile/SKILL.md); start with `examples/example-minimal.yaml` when no fuller profile matches |
+| Nothing for this model | [writing-an-infra-profile](../writing-an-infra-profile/SKILL.md); start with `profiles/examples/example-minimal.yaml` when no fuller profile matches |
 
 Every `.local.yaml` is gitignored and may write `base_url` inline. A committed profile names its URL and key by variable (`base_url_env`, `auth.key_env`) and never stores either. A profile argument is always a file path, not the profile's `name:`.
 
@@ -103,7 +103,7 @@ export LLMDV_API_KEY="$GATEWAY_KEY"   # only when the ingress declares this key 
 export LLMDV_ROUTER_URL='https://your-router.example'  # also load its auth variables if declared
 ```
 
-For example, `examples/example-minimal.yaml` reads its URL from `LLMDV_BASE_URL` and key from `LLMDV_API_KEY`.
+For example, `profiles/examples/example-minimal.yaml` reads its URL from `LLMDV_BASE_URL` and key from `LLMDV_API_KEY`.
 
 An unset variable fails preflight (exit 3) and names the variable, never a value. A `.local.yaml` with `base_url` written inline does not need a URL variable; it still needs any declared authentication variables. Then check it offline:
 
@@ -133,12 +133,12 @@ ask "{\"model\":\"$M\",\"max_tokens\":300,\"tool_choice\":\"required\",\"tools\"
 
 | Check | Expect |
 |---|---|
-| a plain chat | 200, an answer in `content`, the `system_fingerprint` the profile header records |
+| a plain chat | 200 and an answer in `content`; check `system_fingerprint` only where declared |
 | thinking off, with the switch the profile's `reasoning` comment names (`reasoning_effort: "none"`, or `chat_template_kwargs` such as `{"enable_thinking": false}`) | the answer in `content`, no reasoning |
-| a forced tool call (above) | 200 and one call. A 500 with `KeyError: 'triggers'` in the vLLM log means its structured-output backend locked to guidance; the deployment needs `--structured-outputs-config '{"backend":"xgrammar"}'` |
-| `tool_choice: auto` with the same tool | a call |
+| a forced tool call (above) | For a declared supported forced choice, 200 and the required tool call(s). A server error needs its traceback and build before recommending a backend configuration change |
+| `tool_choice: auto` with the same tool | The API allows a call or a normal answer. The library’s targeted automatic-tool cases check the stronger behavior declared by `model.tools.auto` |
 
-When a check fails on one deployment and passes on another with the same image and arguments, suspect state (what the pod served first, a stuck engine) before configuration.
+When a check fails on one deployment and passes on another with the same image and arguments, compare state, effective configuration and request routing; matching image tags and arguments alone do not isolate the cause.
 
 ## 7. Run
 
@@ -155,7 +155,7 @@ llmdv verify --profile "$P" --test-set smoke
 run/skip counts as partial coverage, and do not follow it with the full suite unless requested.
 For custom names and full scope details, see [test sets](../../../docs/cli.md#test-sets-and-coverage).
 
-One live run per gateway at a time; never `-n`. From the repository root:
+One live run per gateway at a time; never `-n`. With `P` pointing to the profile:
 
 ```sh
 llmdv verify --profile "$P" --full-suite -m contract                 # selected surface and header contracts, live
@@ -171,7 +171,7 @@ Restrict a multi-ingress profile with `--ingress <id>`, or several ids comma-sep
 
 - **Against an earlier run of the same profile:** running-and-comparing-live-runs.
 - **Against the same model elsewhere** (prod vs staging, gateway vs router): `llmdv compare` only compares runs of one profile, so match records using `llmdv.compare.diff.key`: `(ingress or "-", case_id or nodeid or "?", variant or surface or "")`. Explicitly map corresponding ingress IDs between deployments and restrict the comparison to those pairs; never join on `nodeid` alone, whose file prefix can differ across older runs. Split the differences into pass → fail, fail → pass and skip changes. When the other deployment already has published runs, use its latest complete one (running-and-comparing-live-runs, "Pull a run back") rather than starting one; note when its `llmdv` version differs from yours. A group of new failures sharing one first-failing check is one cause.
-- **Read the failures:** triaging-a-run (causes, tracking issues, layer, repro), then reporting-a-run for the dashboard. A failure shared with other models' profiles (vLLM API layers, fleet-wide flags) is not this deployment's defect.
+- **Read the failures:** triaging-a-run (causes, tracking issues, layer, repro), then reporting-a-run for the dashboard. A failure shared with other models may point to a common component or configuration; it still affects this deployment.
 
 Hand back: what was tested (endpoints described, never their hosts), the build, the counts against the baseline, what changed and why, and what is left for whom.
 
