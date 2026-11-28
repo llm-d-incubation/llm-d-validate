@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [keda-epp](https://github.com/llm-d
 
 **Validation focus: serving through an autoscaled pool.** Check APIs, streaming and cancellation; queue profiles also require the flow-control header. These checks detect serving regressions while the pool changes.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Scaling decisions and replica transitions need metrics and cluster observations.
+Scaling decisions and replica transitions need metrics and cluster observations.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,11 +28,11 @@ access, instrumentation and load requirements.
 
 Pick the profile for the optimized-baseline overlay you deployed and the router it sits behind: a router with flow control (the `queue` signal) looks different to a client from one without (the `inflight` signal), so they have separate profiles.
 
-| Model a client sees | Router and scaling signal | Profile |
-| --- | --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | flow control on, queue `ScaledObject` | [vllm-qwen3-32b-parsers-queue-standalone](vllm-qwen3-32b-parsers-queue-standalone.yaml) |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | optimized-baseline's, no flow control, inflight `ScaledObject` | [vllm-qwen3-32b-parsers-inflight-standalone](vllm-qwen3-32b-parsers-inflight-standalone.yaml) |
-| Qwen3-32B on vLLM, reasoning inline, no tool parser | flow control on, queue `ScaledObject` | [vllm-qwen3-32b-inline-standalone](vllm-qwen3-32b-inline-standalone.yaml) |
+| Profile for your model configuration | Router and scaling signal |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-queue-standalone.yaml) | flow control on, queue `ScaledObject` |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-inflight-standalone.yaml) | optimized-baseline's, no flow control, inflight `ScaledObject` |
+| [Qwen3-32B on vLLM, reasoning inline, no tool parser](vllm-qwen3-32b-inline-standalone.yaml) | flow control on, queue `ScaledObject` |
 
 ## Run it
 

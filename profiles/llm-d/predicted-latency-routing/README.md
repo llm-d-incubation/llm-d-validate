@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [predicted-latency-routing](https:/
 
 **Validation focus: serving correctness with predictor routing enabled.** Exercise streaming and non-streaming behavior and the configured context window to detect regressions on the predictor’s serving path.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Predictor accuracy and latency improvements need timing experiments and routing evidence.
+Predictor accuracy and latency improvements need timing experiments and routing evidence.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,10 +28,10 @@ access, instrumentation and load requirements.
 
 Pick the profile for the overlay you deployed (under `guides/predicted-latency-routing/modelserver/`). The profiles assume the guide's routing-only router values (`SLO_AWARE=false`); the SLO-aware values are [not covered](#not-covered).
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, 128k window, with reasoning and tool-call parsers | `gpu/vllm/base`, `gpu/vllm/gke`, `gpu/vllm/ocp`, `amd/vllm` | [vllm-qwen3-32b-ctx128k-parsers-standalone](vllm-qwen3-32b-ctx128k-parsers-standalone.yaml) |
-| Qwen3-0.6B on vLLM, reasoning inline, no tool parser | `xpu/vllm` | [vllm-qwen3-0.6b-inline-standalone](vllm-qwen3-0.6b-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-32B on vLLM, 128k window, with reasoning and tool-call parsers](vllm-qwen3-32b-ctx128k-parsers-standalone.yaml) | `gpu/vllm/base`, `gpu/vllm/gke`, `gpu/vllm/ocp`, `amd/vllm` |
+| [Qwen3-0.6B on vLLM, reasoning inline, no tool parser](vllm-qwen3-0.6b-inline-standalone.yaml) | `xpu/vllm` |
 
 The overlays reuse optimized-baseline's model servers, so the pods carry `llm-d.ai/guide=optimized-baseline`. The profiles depend on no label, but if you add a fleet block, select the pods by that label, not by this guide's name.
 
@@ -46,7 +44,7 @@ export LLMDV_ROUTER_URL='https://your-router.example' # replace with your router
 llmdv verify --profile 'profiles/llm-d/predicted-latency-routing/<profile>.yaml'
 ```
 
-To test a gateway or the engine as well, [add it as another ingress](../../README.md#include-a-gateway-or-engine). `--identity` flags are optional for verification. Set them when comparing deployments that share a profile, so their recorded configuration dimensions remain distinct; for example `--identity accelerator=amd --identity provider=base`, read off your overlay path. The NVIDIA and AMD overlays serve the same model, window and parsers, so their runs are worth comparing.
+To test a gateway or the engine as well, [add it as another ingress](../../README.md#include-a-gateway-or-engine). `--identity` flags are optional for verification. Set them when comparing deployments that share a profile, so their recorded configuration dimensions remain distinct; for example `--identity accelerator=amd --identity provider=base`, read off your overlay path. The NVIDIA and AMD overlays share model expectations, but their accelerator identities differ. Use `llmdv compare` within each configuration's history; [cross-configuration analysis](../../../docs/compare.md#compare-different-configurations) is a separate task.
 
 
 ## What `llmdv verify` selects
@@ -189,7 +187,7 @@ Five nightly workflows (`nightly-e2e-predicted-latency-routing-<workflow-suffix>
 | `amd-ci-acc-rocm-vllm-x` | `amd/vllm` (no provider; includes `base`) | `vllm-qwen3-32b-ctx128k-parsers-standalone` | `--identity accelerator=amd --identity provider=base` |
 | `intel-acc-xpu-vllm-x` | `xpu/vllm` (no provider; includes `base`, which is optimized-baseline's `xpu/vllm`) | `vllm-qwen3-0.6b-inline-standalone` | `--identity accelerator=xpu --identity provider=base` |
 
-A workflow that sets no provider applies the folder's own kustomization, which includes only `base`, so it passes `provider=base`. No two workflows share both a profile and an accelerator and provider, so none passes `flavor`. The NVIDIA and AMD workflows run the same model, window and parsers, so their runs are worth comparing with `llmdv compare`.
+A workflow that sets no provider applies the folder's own kustomization, which includes only `base`, so it passes `provider=base`. No two workflows share both a profile and an accelerator and provider, so none passes `flavor`. Keep NVIDIA and AMD histories separate. Shared model expectations can support [cross-configuration analysis](../../../docs/compare.md#compare-different-configurations), but `llmdv compare` requires matching configuration identities.
 
 </details>
 

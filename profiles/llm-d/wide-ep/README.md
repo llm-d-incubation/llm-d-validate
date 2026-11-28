@@ -6,14 +6,12 @@ Profiles for testing a deployment of llm-d's [wide-ep](https://github.com/llm-d/
 
 ## What it tests
 
-**Validation focus: api integrity through the expert-parallel serving path.** Check choices, streamed usage, errors and cancellation because the P/D sidecar can rewrite these exchanges. On XPU the same checks exercise the aggregated path.
+**Validation focus: API integrity through the expert-parallel serving path.** Check choices, streamed usage, errors and cancellation because the P/D sidecar can rewrite these exchanges. On XPU the same checks exercise the aggregated path.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Expert placement and disaggregation internals need evidence beyond API responses.
+Expert placement and disaggregation internals need evidence beyond API responses.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,11 +28,11 @@ access, instrumentation and load requirements.
 
 Pick the profile for the overlay you deployed (under `guides/wide-ep/modelserver/`). The three NVIDIA provider overlays render identical vLLM arguments, so they share a profile.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| DeepSeek-R1-0528 on vLLM, with a tool-call parser, reasoning inline | `gpu/vllm/gke`, `gpu/vllm/coreweave`, `gpu/vllm/ocp` | [vllm-deepseek-r1-0528-tools-standalone](vllm-deepseek-r1-0528-tools-standalone.yaml) |
-| DeepSeek-V3 on vLLM, 36k window, no parsers | `amd/vllm/amd-ci` | [vllm-deepseek-v3-ctx36k-inline-standalone](vllm-deepseek-v3-ctx36k-inline-standalone.yaml) |
-| DeepSeek-V2-Lite-Chat on vLLM, 2k window, no parsers, aggregated (no P/D) | `xpu/vllm/xpu-ci` | [vllm-deepseek-v2-lite-chat-ctx2k-inline-standalone](vllm-deepseek-v2-lite-chat-ctx2k-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [DeepSeek-R1-0528 on vLLM, with a tool-call parser, reasoning inline](vllm-deepseek-r1-0528-tools-standalone.yaml) | `gpu/vllm/gke`, `gpu/vllm/coreweave`, `gpu/vllm/ocp` |
+| [DeepSeek-V3 on vLLM, 36k window, no parsers](vllm-deepseek-v3-ctx36k-inline-standalone.yaml) | `amd/vllm/amd-ci` |
+| [DeepSeek-V2-Lite-Chat on vLLM, 2k window, no parsers, aggregated (no P/D)](vllm-deepseek-v2-lite-chat-ctx2k-inline-standalone.yaml) | `xpu/vllm/xpu-ci` |
 
 <details>
 <summary>What each overlay serves</summary>

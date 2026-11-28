@@ -28,7 +28,7 @@ python -m pip install 'llm-d-validate==0.1.4'
 llmdv --version
 ```
 
-Check `python3 --version` first. If it is older than 3.10, as macOS's built-in `python3` is,
+Check `python3 --version` first. If it is older than 3.10,
 create the environment with a newer interpreter, for example `python3.12 -m venv .venv`. With
 an older one, pip reports `No matching distribution found for llm-d-validate==0.1.4` instead of
 naming the Python version.

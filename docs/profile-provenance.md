@@ -307,11 +307,13 @@ names its build in a header the table does not know is declared per ingress with
 
 ## Coverage and known failures
 
-Declare every value `llmdv`'s vocabularies define (in `profile/schema.py`,
-`profile/transport.py` and `surfaces/base.py` under `src/llmdv/`) for the target surfaces, even
-one an upstream API does not document. Honour schema constraints (surface names from
-`SURFACE_PATHS`; disjoint lists such as `chat_reasoning_efforts` and `chat_quiet_efforts`). "Not
-probed yet" is never a reason to leave something out: the run is the measurement.
+Review every relevant capability in `llmdv`'s vocabularies (`profile/schema.py`,
+`profile/transport.py` and `surfaces/base.py` under `src/llmdv/`). Declare what the deployment
+is intended to support, including intentional extensions beyond the upstream API. A vocabulary
+lists what the tool can test; it does not mean every deployment must support every value.
+Honour schema constraints, including disjoint lists such as `chat_reasoning_efforts` and
+`chat_quiet_efforts`. Keep a promised feature declared even before its first probe, and record
+why a feature falls outside the intended contract.
 
 Leave a case out when its feature is outside the intended contract, its required access or
 instrument is unavailable (no cluster or metrics access, no instrument, no second ingress), or

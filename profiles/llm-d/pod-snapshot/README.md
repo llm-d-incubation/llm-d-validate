@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [pod-snapshot](https://github.com/l
 
 **Validation focus: serving correctness with restored replicas in the pool.** Exercise the API contract after restore to detect user-visible regressions in the deployed pool.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Responses do not identify whether a cold-started or restored replica answered; snapshot creation and restore need cluster evidence.
+Responses do not identify whether a cold-started or restored replica answered; snapshot creation and restore need cluster evidence.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,10 +28,10 @@ access, instrumentation and load requirements.
 
 Pick the profile for the engine you deployed (`MODEL_SERVER`, under `guides/pod-snapshot/modelserver/`). The guide runs on GKE only.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, 8k window, reasoning inline, no tool parser | `gpu/vllm/gke` | [vllm-qwen3-32b-ctx8k-inline-standalone](vllm-qwen3-32b-ctx8k-inline-standalone.yaml) |
-| Qwen3-32B on SGLang, 8k window, reasoning inline, no tool parser | `gpu/sglang/gke` | [sglang-qwen3-32b-ctx8k-inline-standalone](sglang-qwen3-32b-ctx8k-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-32B on vLLM, 8k window, reasoning inline, no tool parser](vllm-qwen3-32b-ctx8k-inline-standalone.yaml) | `gpu/vllm/gke` |
+| [Qwen3-32B on SGLang, 8k window, reasoning inline, no tool parser](sglang-qwen3-32b-ctx8k-inline-standalone.yaml) | `gpu/sglang/gke` |
 
 ## Run it
 

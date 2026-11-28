@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [multitenant async-processing](http
 
 **Validation focus: router behavior beneath the async coordinator.** Check the promised flow-control header and exercise concurrent, cancelled and disconnected requests to expose failures in the serving path.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Coordinator scheduling, Redis and eviction/holdback policy need their own observations.
+Coordinator scheduling, Redis and eviction/holdback policy need their own observations.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,9 +28,9 @@ access, instrumentation and load requirements.
 
 There is one profile, for the guide's `modelserver/gpu/vllm/gke` overlay (optimized-baseline's `gpu/vllm/gke` relabelled, one replica). Both router configurations share the API and flow-control header expectations checked by this profile. Its concurrent cancellation checks do not establish eviction or holdback policy under saturation; see [Not covered](#not-covered).
 
-| Model a client sees | Router values | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | `values/router/flow-control-evictable.yaml`, `values/router/flow-control-holdback.yaml` | [vllm-qwen3-32b-parsers-standalone](vllm-qwen3-32b-parsers-standalone.yaml) |
+| Profile for your model configuration | Router values |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-standalone.yaml) | `values/router/flow-control-evictable.yaml`, `values/router/flow-control-holdback.yaml` |
 
 ## Run it
 

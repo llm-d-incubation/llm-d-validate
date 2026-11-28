@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [multimodal-serving](https://github
 
 **Validation focus: image understanding across the serving path.** Require answers about a freshly drawn image on Chat, Messages and Responses, so accepting image syntax alone cannot count as working vision.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** The tests do not establish encoder/prefill/decode placement or performance; topology-specific limitations remain below.
+The tests do not establish encoder/prefill/decode placement or performance; topology-specific limitations remain below.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,9 +28,9 @@ access, instrumentation and load requirements.
 
 There is one profile: every topology and overlay below looks the same to a client, vLLM v0.31.0 serving `Qwen/Qwen3-VL-32B-Instruct` at its own window.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-VL-32B-Instruct on vLLM, reads images, no reasoning or tool parser | `aggregation/modelserver/gpu/vllm/gke`, `aggregation/modelserver/tpu/v7/vllm/qwen3-vl`, `e-disaggregation/modelserver/gpu/vllm/e-pd/gke` | [vllm-qwen3-vl-32b-instruct-inline-standalone](vllm-qwen3-vl-32b-instruct-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-VL-32B-Instruct on vLLM, reads images, no reasoning or tool parser](vllm-qwen3-vl-32b-instruct-inline-standalone.yaml) | `aggregation/modelserver/gpu/vllm/gke`, `aggregation/modelserver/tpu/v7/vllm/qwen3-vl`, `e-disaggregation/modelserver/gpu/vllm/e-pd/gke` |
 
 ## Run it
 
