@@ -17,6 +17,7 @@ Each lives at `.agents/skills/<name>/SKILL.md`. Load the one that matches before
 
 | Skill | Use it when |
 |---|---|
+| [validating-an-llm-d-guide](.agents/skills/validating-an-llm-d-guide/SKILL.md) | helping guide owners map promises to tests, reuse or add checks, build profiles, validate and automate |
 | [writing-an-infra-profile](.agents/skills/writing-an-infra-profile/SKILL.md) | writing, updating or reviewing a profile; choosing any declaration; naming a component behind an ingress; several profiles for one stack or an llm-d guide; publishing a profile written against a private stack |
 | [tracking-llm-d-guide-drift](.agents/skills/tracking-llm-d-guide-drift/SKILL.md) | checking `profiles/llm-d/` against llm-d upstream: a new Tier 3 guide or lane with no profile, a removed lane, or a changed overlay, router value or guide statement; before moving the commit the profiles are built from |
 | [probing-a-fleet-before-asserting](.agents/skills/probing-a-fleet-before-asserting/SKILL.md) | writing or changing an assertion about a live response, or a live case fails |
@@ -25,7 +26,7 @@ Each lives at `.agents/skills/<name>/SKILL.md`. Load the one that matches before
 | [selecting-profile-tests](.agents/skills/selecting-profile-tests/SKILL.md) | choosing profile test sets from deployment/guide promises, prerequisites and run cost |
 | [extending-llmdv](.agents/skills/extending-llmdv/SKILL.md) | adding a surface, client, assertion or capability, or supporting another gateway, router or engine product |
 | [testing-a-model-deployment](.agents/skills/testing-a-model-deployment/SKILL.md) | testing a model you were handed endpoints for (a LiteLLM gateway, a router or EPP route, or both): picking and pointing a profile, first checks, the run, the comparison |
-| [running-and-comparing-live-runs](.agents/skills/running-and-comparing-live-runs/SKILL.md) | starting a live run (PC, unattended or cluster job), publishing one, pulling one back, comparing runs |
+| [running-and-comparing-live-runs](.agents/skills/running-and-comparing-live-runs/SKILL.md) | operating live runs and existing CI, retaining evidence, publishing, notifying and retrieving runs |
 | [comparing-runs](.agents/skills/comparing-runs/SKILL.md) | comparing existing runs: archive, baseline, identity, regressions, flaky history and coverage changes |
 | [reporting-a-run](.agents/skills/reporting-a-run/SKILL.md) | sharing a run directory; building the annotated HTML dashboard and its notes |
 | [triaging-a-run](.agents/skills/triaging-a-run/SKILL.md) | analyzing results, reproducing failures and flakes, distinguishing test/profile/access problems from deployment or upstream bugs, and proposing evidence-backed fixes |

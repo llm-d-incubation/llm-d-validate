@@ -1,6 +1,6 @@
 ---
 name: running-and-comparing-live-runs
-description: Use when starting a live `llmdv` run against a real gateway (from a PC, unattended with `llmdv` job, or as a cluster job with trigger.sh), publishing a run or pulling a published run back from the results bucket, or listing or comparing runs with `llmdv` compare.
+description: Operate llmdv runs locally or in existing CI, including cancellation, evidence retention, optional publication and notifications. Use for CI integration and unattended operation; comparing-runs owns baseline selection and interpretation.
 ---
 
 # Running and comparing live runs
@@ -52,6 +52,13 @@ checks and interpretation. Read declaration and
 stack drift first. A skip is missing evidence; newly exercised failures are not regressions.
 Do not report comparison exit 2 or 3 as a passing result. Inspect delivery status separately
 from the verification verdict.
+
+## Integrate with existing CI
+
+Follow [CI integration](references/ci-integration.md) when adding or changing workflow steps.
+It covers runtime/profile versions, run-directory ownership, cancellation/finalization, artifact
+retention, optional storage/comparison/notification and the current llm-d nightly wrapper.
+Keep CI as the orchestrator when it already owns the run; `llmdv job` is not a prerequisite.
 
 ## Then
 

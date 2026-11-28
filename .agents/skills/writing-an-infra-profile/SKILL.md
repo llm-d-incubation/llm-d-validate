@@ -67,6 +67,9 @@ with identity flags, never labels.
 
 ### Profiles for an llm-d guide
 
+For the complete guide-owner workflow, start with
+[validating-an-llm-d-guide](../validating-an-llm-d-guide/SKILL.md); this skill owns the profile work.
+
 Read nightly workflows, deploy scripts, rendered overlays, `guide.yaml` and the guide README.
 Profile the configurations those workflows deploy; record disagreements with other sources. Follow the
 [guide procedure](../../../docs/profile-provenance.md#profiles-for-an-llm-d-guide), including a
