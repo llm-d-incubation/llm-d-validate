@@ -1,7 +1,7 @@
 ---
 name: writing-a-test-case
 description: >-
-  Use when adding or changing a test case or suite in llmdv: markers, case IDs,
+  Use when adding or changing functional tests within an existing llmdv suite: markers, case IDs,
   capability and policy gates, fake-fleet failure tests, and profile test-set follow-ups.
 ---
 
@@ -21,10 +21,19 @@ fixtures and examples. This is the agent checklist.
 4. Record the deciding evidence before asserting; use shared assertion helpers. Statistical
    cases use the resolved `samples` rule, `draw` and `judge`, without retries.
 
-## Add a suite
+## Update an existing case
 
-Follow [Add a new suite](../../../docs/writing-tests.md#add-a-new-suite), including `__init__.py`,
-marker discovery, phase ordering and fixture placement.
+Read the current request, assertion, gates and evidence before editing. State the defect in the
+test or the contract change that requires the update; a failing deployment alone is not a reason
+to loosen an assertion. Preserve its case ID when it still proves the same property. A new
+property needs its own ID; search test sets, known failures and tests before renaming/removing
+an existing one. Keep surface-native requests and check existing consumers of changed helpers.
+
+Reproduce the old failure offline, then show that valid responses pass and the intended defect
+still fails with a recorded not-ok check. Include relevant streaming/non-streaming and surface
+variants; do not weaken a shared exact-count assertion to fix one case's narrower mistake.
+
+For a new suite, use [adding-a-test-suite](../adding-a-test-suite/SKILL.md).
 
 ## Prove the case can fail
 

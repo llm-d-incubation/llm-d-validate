@@ -47,7 +47,8 @@ archive prefix, authentication mode and `MANIFEST.json`; a working directory is 
 
 ## Compare runs
 
-Follow [comparison commands and interpretation](../../../docs/compare.md). Read declaration and
+Use [comparing-runs](../comparing-runs/SKILL.md) for archive/current-run selection, baseline
+checks and interpretation. Read declaration and
 stack drift first. A skip is missing evidence; newly exercised failures are not regressions.
 Do not report comparison exit 2 or 3 as a passing result. Inspect delivery status separately
 from the verification verdict.

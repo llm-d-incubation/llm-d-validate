@@ -1,6 +1,6 @@
 ---
 name: extending-llmdv
-description: Use when adding or changing a surface, client, assertion or profile capability in the `llmdv` functional test library, or when supporting another gateway, router or engine product. For a test case or a test suite, use writing-a-test-case.
+description: Use when adding or changing a surface, client, assertion or profile capability in the `llmdv` functional test library, or when supporting another gateway, router or engine product. For a case use writing-a-test-case; for a new suite use adding-a-test-suite.
 ---
 
 # Extending `llmdv`
@@ -21,7 +21,8 @@ signals with read-only evidence before adding them to the shared table.
 
 ## Add a case or a suite
 
-Use [writing-a-test-case](../writing-a-test-case/SKILL.md).
+Use [writing-a-test-case](../writing-a-test-case/SKILL.md) for cases in an existing suite, or
+[adding-a-test-suite](../adding-a-test-suite/SKILL.md) for a new topic.
 
 ## Add a client
 
