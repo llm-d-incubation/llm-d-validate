@@ -47,6 +47,11 @@ After telling the agent which skill checkout to read, choose the task and state 
 - **Create validation:** “Add validation for guide `<path>` at `<revision>`, overlay `<configuration>`.
   Reuse existing checks, implement genuine gaps locally and explain what remains unverified.
   No live runs or publication.”
+- **Implement a promise:** “Use `validating-an-llm-d-guide` to implement checks for `<promise>`
+  in guide `<absolute path>` at `<revision>`, configuration `<configuration>`. Read its
+  `references/implementing-a-promise.md`. Reuse coverage, prove a semantic defect fails, and
+  update the profile selection and documentation. Work locally; no live traffic or publication.
+  Report exactly what is proven and what remains unverified.”
 - **Review coverage:** “Audit whether profile `<absolute path>` tests this guide's promises.
   Report missing checks, stale declarations and unnecessary routine cost. No edits or live requests.”
 - **Run a selected check:** “Use profile `<absolute path>` with the endpoint variables already

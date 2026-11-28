@@ -1,7 +1,7 @@
 ---
 name: validating-an-llm-d-guide
 description: >-
-  Help an llm-d guide owner turn guide promises into functional validation: reuse or add tests, create/update profiles and test sets, validate a deployed configuration, and connect results to ongoing automation. Also use for a read-only audit of existing guide coverage. Start here for guide validation rather than loading every specialist skill.
+  Help an llm-d guide owner implement and prove functional checks for guide promises: reuse or add tests, create/update profiles and test sets, validate a deployed configuration, and connect results to ongoing automation. Also use for a read-only audit of existing guide coverage. Start here for guide validation rather than loading every specialist skill.
 ---
 
 # Validating an llm-d guide
@@ -23,6 +23,13 @@ mutations or live work.
 For cross-checkout use and prompt examples, see [the skills index](../README.md#use-from-an-llm-d-checkout).
 For a concrete example of reuse, a proposed missing check and an unverified optimization, read
 [worked validation design](references/worked-example.md) when helpful.
+
+## Implement a guide promise
+
+For an authoring request, follow [implement one guide promise](references/implementing-a-promise.md).
+It takes a source-backed expectation through a concrete defect oracle, reusable implementation,
+compatibility checks and profile/CI selection. Start with one promise; keep unobservable claims
+explicit. The sections below supply the guide context and route to specialist workflows.
 
 ## Establish the guide and deployment
 
