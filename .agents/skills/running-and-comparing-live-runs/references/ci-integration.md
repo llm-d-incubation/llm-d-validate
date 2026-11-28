@@ -64,6 +64,10 @@ and publication scheduling so another job cannot become “current” unexpected
 reported current ID. Do not pretend `--baseline` selects the current run, or introduce an
 unsupported current-run flag. If the required comparison cannot be made, report that status.
 
+For upstream guide command changes or variant coverage, trace
+[guide source and CI consumers](../../validating-an-llm-d-guide/references/guide-source-and-ci.md)
+before claiming the integration runs that configuration.
+
 ## When using the llm-d nightly wrapper
 
 Read [its current contract](../../../../deploy/llm-d-nightly/README.md) and

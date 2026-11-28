@@ -30,7 +30,9 @@ Use the guide URL or checkout and revision supplied by the owner. Read its READM
 relevant overlays, router values and deployment scripts. Identify the exact model, engine,
 accelerator and configuration being validated. Workflows are evidence of what is deployed, not
 the definition of the guide's success. Record source disagreements instead of silently picking
-one. Use [tracking-llm-d-guide-drift](../tracking-llm-d-guide-drift/SKILL.md) for upstream drift.
+one. For guide command changes or automated coverage claims, read
+[guide source and CI consumers](references/guide-source-and-ci.md).
+Use [tracking-llm-d-guide-drift](../tracking-llm-d-guide-drift/SKILL.md) for upstream drift.
 
 Check [ENVIRONMENT.md](../../ENVIRONMENT.md) and existing context for available access. Ask only
 for missing inputs needed by the next step. Without live access, continue the requested offline review or authoring work; use fakes and
@@ -52,6 +54,9 @@ For every proposed check, ask what fault would make it fail. If disabling the op
 leave it green, don't describe it as proof of the optimization. Distinguish an unavailable
 instrument from a missing implementation and from an omitted profile declaration. Do not
 replace an unobservable claim with a weaker check while keeping the stronger description.
+
+For claims needing telemetry, follow [optimization evidence](references/optimization-evidence.md)
+to choose a bounded observation window and distinguish missing signals from successful behavior.
 
 ## Audit existing coverage
 

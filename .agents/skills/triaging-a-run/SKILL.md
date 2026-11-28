@@ -75,6 +75,10 @@ matching the image build, not just upstream `main`. Keep hostnames, selectors an
 out of shared reports. Read-only cluster access is optional; say what cannot be established
 without it. Never restart a pod to test a theory.
 
+When diagnosing an optimization claim, use
+[optimization evidence](../validating-an-llm-d-guide/references/optimization-evidence.md) for
+telemetry windows, counter resets and attribution limits.
+
 ## Reproduce and investigate flakes
 
 Start with the bundle's `repro.sh` or dashboard replay for one exchange; `reproduce.sh` recreates
@@ -109,6 +113,9 @@ smallest reproduction, owner, proposed correction and how to verify it. Search r
 trackers read-only when access is available; check exact symptoms and affected builds before
 calling an issue a match. A deployment problem usually belongs with its operator; an upstream
 bug needs the component's tracker, not a fleet finding in this repository.
+
+For a maintainer-ready reproduction and ownership decision, use
+[maintainer handoff](references/maintainer-handoff.md).
 
 Changing an assertion requires evidence that the expectation was wrong, plus a regression that
 still catches malformed behavior. Changing a profile requires confirmed intent, not fitting it
