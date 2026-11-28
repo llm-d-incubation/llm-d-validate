@@ -1,7 +1,7 @@
 ---
 name: validating-an-llm-d-guide
 description: >-
-  Help an llm-d guide owner turn guide promises into functional validation: reuse or add tests, create/update profiles and test sets, validate a deployed configuration, and connect results to ongoing automation. Start here for guide validation rather than loading every specialist skill.
+  Help an llm-d guide owner turn guide promises into functional validation: reuse or add tests, create/update profiles and test sets, validate a deployed configuration, and connect results to ongoing automation. Also use for a read-only audit of existing guide coverage. Start here for guide validation rather than loading every specialist skill.
 ---
 
 # Validating an llm-d guide
@@ -9,6 +9,20 @@ description: >-
 Turn “validate this guide” into checks that explain whether its promised behavior holds. Start
 with the guide's intended outcome, reuse existing cases, and add only missing checks. A working
 API is necessary evidence, but does not by itself prove a routing or serving optimization works.
+
+## Choose authoring, review or execution
+
+Follow the user's requested mode. **Review/audit** means read source and profiles, run offline
+validation/plans when useful, and report findings here. Do not edit profiles/docs, seed sentinels,
+send test traffic, query the live cluster, publish evidence or open issues just because later
+sections describe those actions. In review mode, return proposed changes instead of performing
+them. Authoring permits the requested local changes; execution still needs an authorized target
+and selection. If the request is ambiguous, do the read-only mapping first and clarify before
+mutations or live work.
+
+For cross-checkout use and prompt examples, see [the skills index](../README.md#use-from-an-llm-d-checkout).
+For a concrete example of reuse, a proposed missing check and an unverified optimization, read
+[worked validation design](references/worked-example.md) when helpful.
 
 ## Establish the guide and deployment
 
@@ -19,8 +33,8 @@ the definition of the guide's success. Record source disagreements instead of si
 one. Use [tracking-llm-d-guide-drift](../tracking-llm-d-guide-drift/SKILL.md) for upstream drift.
 
 Check [ENVIRONMENT.md](../../ENVIRONMENT.md) and existing context for available access. Ask only
-for missing inputs needed by the next step. Without a live deployment, proceed with authoring,
-fakes and offline plans; list the measurements still needed. Never invent URLs, credentials,
+for missing inputs needed by the next step. Without live access, continue the requested offline review or authoring work; use fakes and
+plans as appropriate, and list the measurements still needed. Never invent URLs, credentials,
 measured sentinels or successful live results. `llmdv` does not deploy or repair the guide.
 
 ## Map promises to evidence
@@ -38,6 +52,23 @@ For every proposed check, ask what fault would make it fail. If disabling the op
 leave it green, don't describe it as proof of the optimization. Distinguish an unavailable
 instrument from a missing implementation and from an omitted profile declaration. Do not
 replace an unobservable claim with a weaker check while keeping the stronger description.
+
+## Audit existing coverage
+
+For a review, compare the promise-to-check mapping with resolved profile declarations, chosen
+sets, actual case assertions and plans for affected configurations. Report:
+
+- stale declarations versus the guide/configuration, with the source of the disagreement;
+- promised behavior absent from selection, skipped for missing prerequisites, or not implemented;
+- claims a passing test cannot establish, including unseeded sentinels presented as measurements;
+- routine cost that does not serve a guide promise, distinguishing measured duration from guesses;
+- mismatches between documented validation and what the automated workflow actually runs.
+
+Give each finding its file/field or case, practical effect, proposed fix, and confidence. A
+broad default is not automatically wasteful, and a focused default is not automatically a gap:
+judge it against the owner's stated obligations. Don't invent case counts or call an offline
+plan live coverage. Finish a review with findings and next steps; the authoring sections below
+are for an explicit request to implement them.
 
 ## Reuse first; implement genuine gaps
 
@@ -72,7 +103,8 @@ Keep optional costly or instrumented coverage discoverable, and explain how prod
 can extend it. Built-in smoke is a quick start, not the guide default or full coverage. Preserve
 intended declarations even when choosing a subset; known failures remain failures.
 
-Plan every affected combination and test set. For `P` set to the chosen profile path:
+Plan every affected combination and test set. Match the eventual run’s selection filters;
+`--identity` belongs on `verify`/`job`, not `plan`. For `P` set to the chosen profile path:
 
 ```sh
 llmdv profile validate "$P"

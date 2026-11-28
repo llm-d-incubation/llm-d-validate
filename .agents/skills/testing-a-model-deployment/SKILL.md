@@ -66,7 +66,9 @@ are descriptive and do not isolate comparison history.
 
 ## Preview and run the agreed checks
 
-Use identical selection and identity options for plan and verify. For a requested smoke check:
+Use identical selection options for `plan` and `verify`. Apply `--identity` only to `verify`
+or `job`: `plan` does not accept it, and identity does not change case selection. For a requested
+smoke check:
 
 ```sh
 llmdv plan --profile "$P" --test-set smoke

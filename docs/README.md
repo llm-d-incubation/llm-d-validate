@@ -28,6 +28,7 @@
 
 | I want to… | Read |
 | --- | --- |
+| Use an agent to validate or review an llm-d guide | [Skills and starting prompts](../.agents/skills/README.md) |
 | Create or adapt a profile | [Writing a profile](writing-profiles.md) |
 | Seed baselines or maintain shared configurations | [Profile evidence and provenance](profile-provenance.md) |
 | See what the library can check | [Test suites](test-suites.md) |
