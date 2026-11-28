@@ -19,13 +19,14 @@ The recurring failure here is an assertion that is plausible, reads correctly in
    cat > body.json <<'JSON'
    {"model":"<model>","messages":[{"role":"user","content":"hi"}],"max_tokens":16}
    JSON
-   curl -s --max-time 120 "$<BASE_URL_ENV>/v1/chat/completions" \
-     -H "Authorization: Bearer $<KEY_ENV>" \
+   # Map these example variables to the selected ingress’s URL and key variables.
+   curl -sS --max-time 120 "$BASE_URL/v1/chat/completions" \
+     -H "Authorization: Bearer $API_KEY" \
      -H 'Content-Type: application/json' -d @body.json -D headers.txt > probe.json
    ```
-   Drop the `Authorization` line for a router reached directly; it authenticates nothing. The best capture is often a recorded one: `llmdv verify --profile <profile> --evidence all -k <case>` writes every exchange to `exchanges.jsonl` (add `--full-suite` if the profile's `test_sets.default` leaves the case out).
+   Use the authentication the selected ingress declares. Omit `Authorization` only for an ingress with `auth: {type: none}`; router access may require credentials. The best capture is often a recorded one: `llmdv verify --profile <profile> --evidence all -k <case>` writes every exchange to `exchanges.jsonl` (add `--full-suite` if the profile's `test_sets.default` leaves the case out).
 
-4. **Probe every declared layer, not one.** Engine, router and gateway ingresses disagree on error status, on which paths exist, on which headers come back, and on whether a response is transformed.
+4. **Probe each selected, authorized layer.** Engine, router and gateway ingresses disagree on error status, on which paths exist, on which headers come back, and on whether a response is transformed.
 
 5. **For a stream, capture the raw frames.** Count them, find which carry a finish reason, check for the terminal sentinel, and run it with and without any option you will assert on. The absence case is as much a contract as the presence case.
 
@@ -46,7 +47,7 @@ Find out which side is wrong before changing anything. The behaviour may also be
 - Is the terminal condition a status, a field, or a sentinel frame?
 - Is the field populated, or is the content inline in another field?
 - Does the layer add or strip anything?
-- Does an absent route answer 404, or does body validation answer 400 first? Only a 2xx proves a route exists: an EPP can answer an unknown route with 400.
+- Does an absent route answer 404, or does body validation answer 400 first? A generic 400 does not prove a route exists: some routers return it for unknown paths. Use a valid request and inspect the response, not just the status.
 - Does the response differ between layers?
 
 ## Red flags

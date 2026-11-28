@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [precise-prefix-cache-routing](http
 
 **Validation focus: rendering and token contracts used by precise routing.** Check declared render routes, token accounting and prompt pins because the router’s cache lookup depends on tokenized input.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Router render success, KV-event indexing and per-pod affinity require additional instrumentation.
+Router render success, KV-event indexing and per-pod affinity require additional instrumentation.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,23 +28,44 @@ access, instrumentation and load requirements.
 
 Pick the profile for the overlay you deployed (under `guides/precise-prefix-cache-routing/modelserver/`). The NVIDIA providers (`base`, `gke`, `ocp`) don't change what a client sees, so they share a profile.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | `gpu/vllm/base`, `gpu/vllm/gke`, `gpu/vllm/ocp` | [vllm-qwen3-32b-parsers-standalone](vllm-qwen3-32b-parsers-standalone.yaml) |
-| Qwen3-32B on vLLM, reasoning inline, no tool parser | `amd/vllm` | [vllm-qwen3-32b-inline-standalone](vllm-qwen3-32b-inline-standalone.yaml) |
-| Qwen3-32B on vLLM, 4k window, reasoning inline, no tool parser | `tpu/v5p/vllm` | [vllm-qwen3-32b-ctx4k-inline-standalone](vllm-qwen3-32b-ctx4k-inline-standalone.yaml) |
-| Qwen3-0.6B on vLLM, reasoning inline, no tool parser | `xpu/vllm` | [vllm-qwen3-0.6b-inline-standalone](vllm-qwen3-0.6b-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-standalone.yaml) | `gpu/vllm/base`, `gpu/vllm/gke`, `gpu/vllm/ocp` |
+| [Qwen3-32B on vLLM, reasoning inline, no tool parser](vllm-qwen3-32b-inline-standalone.yaml) | `amd/vllm` |
+| [Qwen3-32B on vLLM, 4k window, reasoning inline, no tool parser](vllm-qwen3-32b-ctx4k-inline-standalone.yaml) | `tpu/v5p/vllm` |
+| [Qwen3-0.6B on vLLM, reasoning inline, no tool parser](vllm-qwen3-0.6b-inline-standalone.yaml) | `xpu/vllm` |
 
 On `xpu/vllm`, the guide asks you to set the router's `token-producer` `modelName` to the served model by hand; left at `Qwen/Qwen3-32B`, every render the router makes is refused. On `tpu/v5p/vllm`, the engine runs without `--enable-scale-out`, so its render routes answer 404 and the router routes without cache information. In both cases requests can still answer 200.
 
 ## Run it
 
-The profiles test the guide's router (the EPP). Give `llmdv` its URL:
+The profiles test the guide's router (the EPP). Set the URL and choose the profile from the
+table above. Start with smoke, which does not run change sentinels:
 
 ```sh
 export LLMDV_ROUTER_URL='https://your-router.example' # replace with your router's URL
-llmdv verify --profile 'profiles/llm-d/precise-prefix-cache-routing/<profile>.yaml'
+export P='profiles/llm-d/precise-prefix-cache-routing/<profile>.yaml'
+llmdv verify --profile "$P" --test-set smoke
 ```
+
+**Seed prompt pins before relying on the default run.** These profiles inherit `prompt_pins`
+with placeholder counts of `1`, and their default includes `evolution.prompt_pin` and
+`evolution.prompt_pin_tools`. A healthy deployment can fail those checks because its actual
+input token count differs from the placeholder; that alone is not evidence of a regression.
+
+Follow [the seeding procedure](../../../docs/profile-provenance.md#seed-change-sentinels) on a
+known-good deployment. Review the recorded `canonical_input_tokens` values and save the measured
+pins in a gitignored local overlay that extends the selected profile. Keep them specific to the
+ingress, surface and model configuration. Then set `P` to that overlay and run its default:
+
+```sh
+export P='profiles/my-precise-routing.local.yaml' # the overlay you created with measured pins
+llmdv plan --profile "$P"
+llmdv verify --profile "$P"
+```
+
+Prompt pins count input tokens. They are separate from `render_pins`, which check token IDs and
+remain undeclared until you seed them; see [Not covered](#not-covered).
 
 To test a gateway or the engine as well, [add it as another ingress](../../README.md#include-a-gateway-or-engine). `--identity` flags are optional for verification. Set them when comparing deployments that share a profile, so their recorded configuration dimensions remain distinct; for example `--identity accelerator=gpu --identity provider=gke`, read off your overlay path.
 

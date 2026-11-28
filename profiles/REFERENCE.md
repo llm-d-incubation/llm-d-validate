@@ -58,7 +58,7 @@ The loaded profile is each file of that sequence merged over everything before i
 - A mapping merges key by key, so a child names only what it changes.
 - A list, or any other value, replaces the parent's.
 - `null` clears the parent's value.
-- `ingresses` is keyed by `id`, as every error path names it (`ingresses[0](engine)`), so it merges like a mapping: a child entry merges over the parent's entry with the same `id` by the rules above, and an entry with a new `id` is added after the parent's. A child cannot remove an inherited ingress, so `ingresses: null` in a child is an error; select columns with `-k` instead.
+- `ingresses` is keyed by `id`, as every error path names it (`ingresses[0](engine)`), so it merges like a mapping: a child entry merges over the parent's entry with the same `id` by the rules above, and an entry with a new `id` is added after the parent's. A child cannot remove an inherited ingress, so `ingresses: null` in a child is an error; use `--ingress <id>` (or comma-separated IDs) to select which ingresses to test.
 
 Two values are not merged, because they depend on which file is which:
 

@@ -33,7 +33,7 @@ Do not replace an installed release with editable source just because `.venv` is
 |---|---|---|
 | An active Python environment with `llm-d-validate` installed from PyPI or editable source | `llmdv` and Python dependencies used by the snippets | follow [installation](../docs/getting-started.md#install); source development uses `./install.sh --dev` |
 | `curl`, `jq` | hand checks and probes | install them; `python3 -m json.tool` stands in for pretty-printing only |
-| A gateway URL and key, or a router route | live runs at that layer | ask the person; a router (EPP) route needs no key |
+| An endpoint URL and any credentials its ingress declares | live runs at that layer | ask the person; authentication depends on the deployment, not whether the ingress is a gateway or router |
 | `gh`, logged in | issue and PR search, filing | the person searches or files from the browser; you draft |
 | Bucket credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, exported) and the `aws` CLI | published runs, `llmdv compare --from s3://…`, publishing | compare local run directories; ask someone with access to pull a run |
 | `kubectl` or `oc`, logged into the cluster that serves the model | Routes, pod logs, deployment arguments, port-forwards | ask the deployment's owner |
@@ -49,13 +49,21 @@ profile, a secret manager). Ask where, and have them load it. Then map their nam
 profile reads (each ingress's `base_url_env` and `auth.key_env`); [testing-a-model-deployment](skills/testing-a-model-deployment/SKILL.md)
 shows how to print those.
 
+For example, replace the private path and variable names below with the user's source and the
+names required by their profile. Include the key mapping only for an ingress that requires it:
+
 ```sh
-set -a; source <their file>; set +a      # set -a exports variables a file sets without `export`
-export <profile's url variable>="$<their url variable>" <profile's key variable>="$<their key variable>"
+set -a
+source '/private/path/credentials.env'  # exports variables the file sets without export
+set +a
+export LLMDV_BASE_URL="$GATEWAY_URL"
+export LLMDV_API_KEY="$GATEWAY_KEY"
 ```
 
 ## Long runs
 
-A full run takes 15 to 60 minutes; the machine must stay awake (`caffeinate -i <command>` on
-macOS, `systemd-inhibit <command>` on Linux). Where that is impractical, run it unattended with `llmdv job` or
+Duration depends on the selected cases, model, endpoint latency and timeouts. Use a comparable
+previous run when estimating it; keep the machine awake until verification finishes
+(`caffeinate -i <command>` on macOS, `systemd-inhibit <command>` on Linux).
+Where that is impractical, run it unattended with `llmdv job` or
 as a cluster job ([running-and-comparing-live-runs](skills/running-and-comparing-live-runs/SKILL.md)).
