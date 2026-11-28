@@ -16,7 +16,7 @@ for the APIs, clients and operating conditions your deployment needs.
 <details>
 <summary>Why these checks relate to the guide</summary>
 
-Nothing beyond the base tests every guide gets (each API, error handling and the context window): snapshot and restore are cluster state a client cannot see. With both replicas Ready behind the router, the run reaches a cold-started and a restored replica alike, so it checks that the stack serves correctly after a restore, though no response says which replica answered: see [Not covered](#not-covered).
+Nothing beyond the base tests every guide gets (each API, error handling and the context window): snapshot and restore are cluster state a client cannot see. With both replicas Ready behind the router, requests can reach either replica. The run checks the responses it receives after restore, but does not prove that both replicas served requests or that a restored replica answered. Establishing that needs per-replica evidence: see [Not covered](#not-covered).
 
 The declaration rationale and claim-to-case mapping live in
 [`parts/common.yaml`](parts/common.yaml). [Not covered](#not-covered) explains the remaining

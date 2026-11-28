@@ -39,12 +39,33 @@ On `xpu/vllm`, the guide asks you to set the router's `token-producer` `modelNam
 
 ## Run it
 
-The profiles test the guide's router (the EPP). Give `llmdv` its URL:
+The profiles test the guide's router (the EPP). Set the URL and choose the profile from the
+table above. Start with smoke, which does not run change sentinels:
 
 ```sh
 export LLMDV_ROUTER_URL='https://your-router.example' # replace with your router's URL
-llmdv verify --profile 'profiles/llm-d/precise-prefix-cache-routing/<profile>.yaml'
+export P='profiles/llm-d/precise-prefix-cache-routing/<profile>.yaml'
+llmdv verify --profile "$P" --test-set smoke
 ```
+
+**Seed prompt pins before relying on the default run.** These profiles inherit `prompt_pins`
+with placeholder counts of `1`, and their default includes `evolution.prompt_pin` and
+`evolution.prompt_pin_tools`. A healthy deployment can fail those checks because its actual
+input token count differs from the placeholder; that alone is not evidence of a regression.
+
+Follow [the seeding procedure](../../../docs/profile-provenance.md#seed-change-sentinels) on a
+known-good deployment. Review the recorded `canonical_input_tokens` values and save the measured
+pins in a gitignored local overlay that extends the selected profile. Keep them specific to the
+ingress, surface and model configuration. Then set `P` to that overlay and run its default:
+
+```sh
+export P='profiles/my-precise-routing.local.yaml' # the overlay you created with measured pins
+llmdv plan --profile "$P"
+llmdv verify --profile "$P"
+```
+
+Prompt pins count input tokens. They are separate from `render_pins`, which check token IDs and
+remain undeclared until you seed them; see [Not covered](#not-covered).
 
 To test a gateway or the engine as well, [add it as another ingress](../../README.md#include-a-gateway-or-engine). `--identity` flags are optional for verification. Set them when comparing deployments that share a profile, so their recorded configuration dimensions remain distinct; for example `--identity accelerator=gpu --identity provider=gke`, read off your overlay path.
 
