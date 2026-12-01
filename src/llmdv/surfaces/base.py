@@ -241,9 +241,12 @@ class Surface(WireSurface, Protocol):
         ...
 
     def stop_body(
-        self, model: str, max_tokens: int, prompt: str, stops: list[str]
+        self, model: str, max_tokens: int, prompt: str, stops: list[str], stream: bool = False
     ) -> dict[str, Any]:
-        """Feature-gated: a request with client stop strings, on surfaces declaring stop_strings."""
+        """Feature-gated: a request with client stop strings, on surfaces declaring stop_strings.
+
+        Streamed, it asks for usage where the surface needs asking.
+        """
         ...
 
     def tools_body(

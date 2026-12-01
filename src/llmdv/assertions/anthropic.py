@@ -202,7 +202,11 @@ def input_total(usage: Any) -> int | None:
 
 
 def assert_stopped_at(completion: Completion, sequence: str, stop_sequence: Any) -> None:
-    """A matched stop sequence ends the text before it and is named in the response."""
+    """A matched stop sequence ends the text before it and is named in the response.
+
+    The text must not be empty: a request cut before any answer was stopped somewhere else, such
+    as in the thinking, and names the sequence all the same.
+    """
     observed = {
         "stop_reason": completion.finish_reason,
         "stop_sequence": stop_sequence,
@@ -211,12 +215,13 @@ def assert_stopped_at(completion: Completion, sequence: str, stop_sequence: Any)
     ok = (
         completion.finish_reason == "stop_sequence"
         and stop_sequence == sequence
+        and bool(completion.text.strip())
         and sequence not in completion.text
     )
     journal.record(
         "stop_sequence",
         observed,
-        f"stop_reason stop_sequence, stop_sequence {sequence!r}, text ending before it",
+        f"stop_reason stop_sequence, stop_sequence {sequence!r}, an answer ending before it",
         ok=ok,
     )
     assert ok, f"the stop sequence {sequence!r} was not reported as what ended the answer"

@@ -265,12 +265,19 @@ def _default_thought(config: dict, body: dict) -> tuple[str, str | None]:
 
     `reasons: true` matches stop sequences in the thinking as in the answer, as vLLM does;
     `reasons: stop_skips_reasoning` matches the answer only, as vLLM does with
-    vllm-project/vllm#64088. Only the capital question reasons; other prompts answer directly.
+    vllm-project/vllm#64088. Only the capital question and the count reason, unless the request
+    turns thinking off; other prompts answer directly.
     """
     reasons = config.get("reasons")
-    if not reasons or "capital of France" not in " ".join(_visible(body, None)):
+    asked = " ".join(_visible(body, None))
+    if not reasons or (body.get("thinking") or {}).get("type") == "disabled":
         return "", None
-    thought = "The user asks for the capital of France, one word."
+    if "capital of France" in asked:
+        thought = "The user asks for the capital of France, one word."
+    elif "Count from 1" in asked:
+        thought = f"The user wants {COUNTING}. Write it."
+    else:
+        return "", None
     if reasons == "stop_skips_reasoning":
         return thought, None
     hits = [s for s in body.get("stop_sequences") or [] if s in thought]
@@ -283,7 +290,7 @@ def _default_thought(config: dict, body: dict) -> tuple[str, str | None]:
 def generate(config: dict, body: dict, model: str) -> dict:
     defect = config.get("defect")
     thought, cut_by = _default_thought(config, body)
-    text = "Paris" if thought and not cut_by else "" if cut_by else _answer(body, defect)
+    text = "" if cut_by else "Paris" if "capital of France" in thought else _answer(body, defect)
     stop_reason, stop_sequence = "end_turn", None
     if cut_by:
         stop_reason, stop_sequence = "stop_sequence", cut_by

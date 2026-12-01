@@ -21,23 +21,39 @@ COUNT_PROMPT = "Count from 1 to 12, separated by commas and spaces. Reply with t
 SEQUENCE = ", 7"
 
 
+def quiet(ingress, model) -> dict:
+    """Thinking off where the model reasons by default, so the stop sequence meets the answer.
+
+    A model that reasons and declares no way to stop is sent nothing, recorded as thinking that
+    stays on: a fleet that matches the sequence in the thinking then ends before the answer.
+    """
+    if not model.reasoning.default_on:
+        journal.record("thinking_off", "not needed: the model does not reason by default")
+        return {}
+    if "disabled" in ingress.capabilities.messages_thinking:
+        off = {"thinking": {"type": "disabled"}}
+        journal.record("thinking_off", off)
+        return off
+    journal.record(
+        "thinking_stays_on", None, "no disabled thinking mode declared: the model still reasons"
+    )
+    return {}
+
+
 @pytest.mark.needs("messages_checks:stop_sequences")
 @pytest.mark.case_id("anthropic_messages.stop_sequence")
 @pytest.mark.parametrize("mode", ["message", "stream"])
 def test_stop_sequence_ends_and_names_the_turn(client, surface, model, ingress, mode):
     budget = budget_for(model, floor=256)
+    extra = {"stop_sequences": [SEQUENCE], **quiet(ingress, model)}
     if mode == "message":
-        body = surface.minimal_body(
-            model.public_id, budget, COUNT_PROMPT, stop_sequences=[SEQUENCE]
-        )
+        body = surface.minimal_body(model.public_id, budget, COUNT_PROMPT, **extra)
         completion = check_basic_completion(
             client.post(surface.path, json_body=body), surface, model, ingress
         )
         stop_sequence = completion.raw.get("stop_sequence")
     else:
-        body = surface.stream_body(
-            model.public_id, budget, prompt=COUNT_PROMPT, stop_sequences=[SEQUENCE]
-        )
+        body = surface.stream_body(model.public_id, budget, prompt=COUNT_PROMPT, **extra)
         exchange, transcript = client.stream(
             surface.path, json_body=body, stop_event="message_stop"
         )

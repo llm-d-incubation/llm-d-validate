@@ -132,12 +132,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 85 | 73 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1094 | 678 | 416 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 416 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -150,12 +150,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 85 | 73 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1094 | 678 | 416 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 416 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 

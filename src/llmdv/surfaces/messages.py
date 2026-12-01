@@ -180,8 +180,10 @@ class Messages(Surface):
         )
 
     def stop_body(
-        self, model: str, max_tokens: int, prompt: str, stops: list[str]
+        self, model: str, max_tokens: int, prompt: str, stops: list[str], stream: bool = False
     ) -> dict[str, Any]:
+        if stream:
+            return self.stream_body(model, max_tokens, prompt=prompt, stop_sequences=list(stops))
         return self.minimal_body(model, max_tokens, prompt, stop_sequences=list(stops))
 
     def image_body(self, model: str, max_tokens: int, prompt: str, *pngs: bytes) -> dict[str, Any]:

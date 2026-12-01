@@ -16,6 +16,8 @@ from tests.test_suites_against_fake import run_suites, write_profile
 
 CASE = "test_stop_string_in_reasoning_keeps_the_answer"
 SURFACES = ["chat_completions", "messages"]
+MODES = ["json", "sse"]
+RUNS = [f"{surface}/{mode}" for surface in SURFACES for mode in MODES]
 PARSED = {"parser": "fake", "field_name": "reasoning", "default_on": True}
 
 
@@ -31,12 +33,12 @@ def run(tmp_path, reasons, capability=True, reasoning=PARSED):
         path.write_text(yaml.safe_dump(raw))
         code, records = run_suites(path, tmp_path / "run", "-k", CASE)
     assert records, f"no results for {CASE}"
-    return code, {r["surface"]: r for r in records}
+    return code, {r["variant"]: r for r in records}
 
 
 def test_passes_where_stop_strings_skip_the_reasoning(tmp_path):
     code, records = run(tmp_path, "stop_skips_reasoning")
-    assert {s: r["outcome"] for s, r in records.items()} == dict.fromkeys(SURFACES, "pass")
+    assert {k: r["outcome"] for k, r in records.items()} == dict.fromkeys(RUNS, "pass")
     assert code == 0
     for record in records.values():
         checks = {c["name"]: c for c in record["checks"]}
@@ -47,11 +49,11 @@ def test_passes_where_stop_strings_skip_the_reasoning(tmp_path):
 def test_fails_where_a_stop_string_in_the_reasoning_ends_the_request(tmp_path):
     code, records = run(tmp_path, True)
     assert code == 1
-    for surface in SURFACES:
-        record = records[surface]
+    assert set(records) == set(RUNS)
+    for key, record in records.items():
         assert record["outcome"] == "fail", record
         failed = [c["name"] for c in record["checks"] if not c["ok"]]
-        assert failed == ["stop_in_reasoning"], (surface, record["checks"])
+        assert failed == ["stop_in_reasoning"], (key, record["checks"])
 
 
 @pytest.mark.parametrize(
@@ -66,8 +68,8 @@ def test_fails_where_a_stop_string_in_the_reasoning_ends_the_request(tmp_path):
 )
 def test_skips_as_undeclared(tmp_path, capability, reasoning):
     code, records = run(tmp_path, True, capability, reasoning)
-    for surface, record in records.items():
-        if capability == ["messages"] and surface == "messages":
+    for record in records.values():
+        if capability == ["messages"] and record["surface"] == "messages":
             assert record["outcome"] == "fail"  # declared there, and the fake matches reasoning
             continue
         assert record["outcome"] == "skip", record

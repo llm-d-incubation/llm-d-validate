@@ -58,7 +58,15 @@ finish (`stop` on Chat; `stop_sequence` on Messages, naming the string). Without
 string, the same request answered. [vllm#64088](https://github.com/vllm-project/vllm/pull/64088)
 (open) matches stop strings only in the answer, on Chat, batch Chat, Messages and Cohere chat,
 when the server runs a reasoning parser; `/v1/responses` is unchanged. A fleet that carries it
-declares `stop_skips_reasoning`, and `field_options.stop_skips_reasoning` checks it.
+declares `stop_skips_reasoning`, and `field_options.stop_skips_reasoning` checks it. Measured
+2026-12-01 on a vLLM 0.34 nightly with and without #64088: with it, Chat and Messages keep the
+answer, whole and streamed; `/v1/responses`, which takes `stop` as a vLLM extension, ends inside
+the reasoning with an empty answer and status `completed` either way.
+
+A stop case that leaves reasoning on cannot tell a cut answer from one cut in the reasoning,
+which also names the stop string. So the stop cases turn reasoning off where the profile
+declares how (a quiet `reasoning_effort` on Chat, `disabled` in `messages_thinking` on
+Messages), and require an answer before the stop string.
 
 **Greedy sampling permits only one choice in vLLM.** Chat requests with `temperature: 0`
 and `n: 2` fail with `400: n must be 1 when using greedy sampling, got 2.` even on a deployment
