@@ -160,9 +160,9 @@ SSE framing, terminal events, `[DONE]` in the model's text, timing, disconnect t
 <details>
 <summary>Field options</summary>
 
-Structured output, JSON mode (with reasoning beside the answer where it is on by default), reasoning usage, observable engine extension options, the effort marker the template renders for each requested effort.
+Structured output, JSON mode (with reasoning beside the answer where it is on by default), reasoning usage, observable engine extension options, the effort marker the template renders for each requested effort, a stop string met in the reasoning leaving the answer intact.
 
-**Enabled by:** `structured_output`, `json_object`, `model.reasoning`, `reasoning_tokens`, `extension_options`, `effort_rendering`.
+**Enabled by:** `structured_output`, `json_object`, `model.reasoning`, `reasoning_tokens`, `extension_options`, `effort_rendering`, `stop_skips_reasoning`.
 
 </details>
 

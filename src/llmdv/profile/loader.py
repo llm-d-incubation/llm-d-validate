@@ -1362,6 +1362,9 @@ def _capability_block(raw: dict[str, Any], where: str, earlier: list[str]) -> Ca
             reasoning_tokens=lambda: _surface_capability(
                 raw.get("reasoning_tokens"), f"{where}.reasoning_tokens"
             ),
+            stop_skips_reasoning=lambda: _surface_capability(
+                raw.get("stop_skips_reasoning"), f"{where}.stop_skips_reasoning"
+            ),
             extension_options=lambda: parse.strings(
                 raw.get("extension_options", ()), f"{where}.extension_options"
             ),

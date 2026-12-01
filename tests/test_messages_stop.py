@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import pytest
+import yaml
 
 from tests.fakes import FakeFleet
-from tests.test_messages_features import CONTEXT, by_variant, failed, fake, run, sent
+from tests.test_messages_features import CONTEXT, by_variant, declare, failed, fake, run, sent
+from tests.test_suites_against_fake import run_suites
 
 STOP = "anthropic_messages.stop_sequence"
 LIMIT = "anthropic_messages.max_tokens_stop"
+PARSED = {"parser": "fake", "field_name": "reasoning", "default_on": True}
 
 
 @pytest.mark.parametrize(
@@ -31,6 +34,45 @@ def test_stop_sequence_is_honoured_and_named(tmp_path, defect, passes):
     assert code == (0 if passes else 1)
     for exchange in sent(tmp_path):
         assert exchange["request_body"]["stop_sequences"] == [", 7"]
+
+
+def run_reasoning(tmp_path, reasons, thinking):
+    """The stop case against a fake that reasons by default, as vLLM serves a thinking model."""
+    with fake(reasons=reasons) as fleet:
+        path = declare(tmp_path, fleet, checks=["stop_sequences"], messages_thinking=thinking)
+        raw = yaml.safe_load(path.read_text())
+        raw["model"]["reasoning"] = PARSED
+        path.write_text(yaml.safe_dump(raw))
+        code, records = run_suites(
+            path, tmp_path / "run", "-k", "test_stop_sequence_ends", "--llmdv-evidence", "all"
+        )
+    return code, by_variant(records, STOP)
+
+
+def test_stop_sequence_turns_thinking_off_where_the_model_reasons(tmp_path):
+    """Thinking off, the sequence meets the answer even where the fleet matches the thinking."""
+    code, variants = run_reasoning(tmp_path, True, ["enabled", "disabled"])
+    assert {m: r["outcome"] for m, r in variants.items()} == {"message": "pass", "stream": "pass"}
+    assert code == 0
+    for exchange in sent(tmp_path):
+        assert exchange["request_body"]["thinking"] == {"type": "disabled"}
+
+
+def test_stop_sequence_met_in_the_thinking_is_not_a_pass(tmp_path):
+    """With no way to turn thinking off, a request cut inside the thinking has no answer."""
+    code, variants = run_reasoning(tmp_path, True, [])
+    assert code == 1
+    for mode, record in variants.items():
+        assert record["outcome"] == "fail", (mode, record)
+        assert failed(record, "stop_sequence"), (mode, record["checks"])
+    for exchange in sent(tmp_path):
+        assert "thinking" not in exchange["request_body"]
+
+
+def test_stop_sequence_passes_with_thinking_on_where_the_answer_alone_is_matched(tmp_path):
+    code, variants = run_reasoning(tmp_path, "stop_skips_reasoning", [])
+    assert {m: r["outcome"] for m, r in variants.items()} == {"message": "pass", "stream": "pass"}
+    assert code == 0
 
 
 @pytest.mark.parametrize(

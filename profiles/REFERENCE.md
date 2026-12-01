@@ -330,6 +330,7 @@ Optional features within the declared surfaces. Whether a route is served at all
 | `scenario_checks` | list | `[]` | Opt-in session and scenario cases. See [Opt-in checks](#opt-in-checks). |
 | `stateful_responses` | bool | `false` | Stored response retrieval and cancellation. Only ids the case created are used. |
 | `stateless_responses` | bool | `false` | The fleet keeps no response state: retrieval, chaining and background generation of its own responses are refused. Exclusive with `stateful_responses` and `background_responses`. |
+| `stop_skips_reasoning` | surface list | `false` | Client stop strings are matched in the answer only: one in the reasoning does not end the request. Needs a reasoning parser and `model.reasoning.default_on`. vLLM matches stop strings in the reasoning too unless it carries [vllm#64088](https://github.com/vllm-project/vllm/pull/64088). |
 | `structured_output` | surface list | `false` | The JSON Schema case on the selected surfaces. |
 | `structured_output_streaming` | surface list | `false` | The streamed JSON Schema case, alongside `structured_output`. |
 | `vision` | surface list | `false` | The model reads images: the image cases run on the selected surfaces. Each sends a freshly drawn picture and requires the answer to describe it. |
@@ -388,7 +389,7 @@ Each list lives once in `src/llmdv/profile/schema.py` and is shared by parsing a
 | `effort_effect` | `low` and `high` effort change output size; both must be in `messages_efforts`. |
 | `incremental_streaming` | A stream is relayed as it is produced. |
 | `parallel_tool_calls` | Several tool calls in one turn. Needs a tool parser. |
-| `stop_sequences` | A matched stop sequence ends the text with `stop_reason: stop_sequence`. |
+| `stop_sequences` | A matched stop sequence ends a non-empty answer with `stop_reason: stop_sequence`. A model that reasons by default is sent `thinking: {type: disabled}` where `messages_thinking` declares it, so the sequence meets the answer. |
 | `max_tokens_limit` | `max_tokens: 1` ends with `stop_reason: max_tokens`. |
 | `response_shape` | The native Message fields a strict client reads, and stream-to-message agreement. |
 | `count_tokens_parts` | `count_tokens` grows with a system prompt or a tool. Needs `count_tokens`. |

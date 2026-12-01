@@ -62,11 +62,11 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 13 | 13 | 0 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1076 | 538 | 538 |
+| Full library | 1080 | 538 | 542 |
 
 Planned skips by class:
 
-- **Full library:** 538 `undeclared`.
+- **Full library:** 542 `undeclared`.
 
 </details>
 
@@ -79,13 +79,13 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 13 | 7 | 6 |
 | Smoke | 9 | 3 | 6 |
-| Full library | 1076 | 217 | 859 |
+| Full library | 1080 | 217 | 863 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
 - **Smoke:** 6 `undeclared`.
-- **Full library:** 859 `undeclared`.
+- **Full library:** 863 `undeclared`.
 
 </details>
 
@@ -98,13 +98,13 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 13 | 5 | 8 |
 | Smoke | 9 | 3 | 6 |
-| Full library | 1076 | 215 | 861 |
+| Full library | 1080 | 215 | 865 |
 
 Planned skips by class:
 
 - **Default:** 2 `unclassified`, 6 `undeclared`.
 - **Smoke:** 6 `undeclared`.
-- **Full library:** 2 `unclassified`, 859 `undeclared`.
+- **Full library:** 2 `unclassified`, 863 `undeclared`.
 
 </details>
 
@@ -117,13 +117,13 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 53 | 43 | 10 |
 | Smoke | 27 | 17 | 10 |
-| Full library | 3222 | 1502 | 1720 |
+| Full library | 3234 | 1502 | 1732 |
 
 Planned skips by class:
 
 - **Default:** 10 `undeclared`.
 - **Smoke:** 10 `undeclared`.
-- **Full library:** 1720 `undeclared`.
+- **Full library:** 1732 `undeclared`.
 
 </details>
 
@@ -136,11 +136,11 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 34 | 34 | 0 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2150 | 1122 | 1028 |
+| Full library | 2158 | 1122 | 1036 |
 
 Planned skips by class:
 
-- **Full library:** 1028 `undeclared`.
+- **Full library:** 1036 `undeclared`.
 
 </details>
 
@@ -153,11 +153,11 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 34 | 34 | 0 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2150 | 1122 | 1028 |
+| Full library | 2158 | 1122 | 1036 |
 
 Planned skips by class:
 
-- **Full library:** 1028 `undeclared`.
+- **Full library:** 1036 `undeclared`.
 
 </details>
 

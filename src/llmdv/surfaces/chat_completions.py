@@ -50,6 +50,7 @@ class ChatCompletions(OpenAIChoicesSurface):
             "image_input",
             "json_object",
             "reasoning_usage",
+            "stop_strings",
             "structured_output",
             "tool_loop",
             "tools",
@@ -110,6 +111,15 @@ class ChatCompletions(OpenAIChoicesSurface):
                 "json_schema": {"name": "llmdv_probe", "strict": True, "schema": schema},
             },
         )
+
+    def stop_body(
+        self, model: str, max_tokens: int, prompt: str, stops: list[str], stream: bool = False
+    ) -> dict[str, Any]:
+        if stream:
+            return self.stream_body(
+                model, max_tokens, include_usage=True, prompt=prompt, stop=list(stops)
+            )
+        return self.minimal_body(model, max_tokens, prompt, stop=list(stops))
 
     def image_body(self, model: str, max_tokens: int, prompt: str, *pngs: bytes) -> dict[str, Any]:
         return self._image_turn(model, max_tokens, prompt, [png_data_url(png) for png in pngs])
