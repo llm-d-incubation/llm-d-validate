@@ -8,17 +8,15 @@ Profiles for testing a deployment of llm-d's [pod-snapshot](https://github.com/l
 
 **Validation focus: serving correctness with restored replicas in the pool.** Exercise the API contract after restore to detect user-visible regressions in the deployed pool.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Responses do not identify whether a cold-started or restored replica answered; snapshot creation and restore need cluster evidence.
+Responses do not identify whether a cold-started or restored replica answered; snapshot creation and restore need cluster evidence.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
 
-Nothing beyond the base tests every guide gets (each API, error handling and the context window): snapshot and restore are cluster state a client cannot see. With both replicas Ready behind the router, the run reaches a cold-started and a restored replica alike, so it checks that the stack serves correctly after a restore, though no response says which replica answered: see [Not covered](#not-covered).
+Nothing beyond the base tests every guide gets (each API, error handling and the context window): snapshot and restore are cluster state a client cannot see. With both replicas Ready behind the router, requests can reach either replica. The run checks the responses it receives after restore, but does not prove that both replicas served requests or that a restored replica answered. Establishing that needs per-replica evidence: see [Not covered](#not-covered).
 
 The declaration rationale and claim-to-case mapping live in
 [`parts/common.yaml`](parts/common.yaml). [Not covered](#not-covered) explains the remaining
@@ -30,10 +28,10 @@ access, instrumentation and load requirements.
 
 Pick the profile for the engine you deployed (`MODEL_SERVER`, under `guides/pod-snapshot/modelserver/`). The guide runs on GKE only.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, 8k window, reasoning inline, no tool parser | `gpu/vllm/gke` | [vllm-qwen3-32b-ctx8k-inline-standalone](vllm-qwen3-32b-ctx8k-inline-standalone.yaml) |
-| Qwen3-32B on SGLang, 8k window, reasoning inline, no tool parser | `gpu/sglang/gke` | [sglang-qwen3-32b-ctx8k-inline-standalone](sglang-qwen3-32b-ctx8k-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-32B on vLLM, 8k window, reasoning inline, no tool parser](vllm-qwen3-32b-ctx8k-inline-standalone.yaml) | `gpu/vllm/gke` |
+| [Qwen3-32B on SGLang, 8k window, reasoning inline, no tool parser](sglang-qwen3-32b-ctx8k-inline-standalone.yaml) | `gpu/sglang/gke` |
 
 ## Run it
 
@@ -134,12 +132,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 85 | 73 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -152,12 +150,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 85 | 73 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 

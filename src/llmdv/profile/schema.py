@@ -906,6 +906,10 @@ class Capabilities:
     # The fleet keeps no response state: retrieval, chaining and background generation of a
     # response it created are refused. Exclusive with stateful and background responses.
     stateless_responses: bool = False
+    # Client stop strings are matched in the answer only: one that occurs in the reasoning does
+    # not end the request. vLLM matches them in the reasoning too unless it carries
+    # vllm-project/vllm#64088, and nothing promises either, so a fleet declares it.
+    stop_skips_reasoning: bool | tuple[str, ...] = False
     structured_output: bool | tuple[str, ...] = False
     structured_output_streaming: bool | tuple[str, ...] = False
     # Request-body extension fields the fleet accepts, such as vLLM's `ignore_eos`.

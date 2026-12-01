@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [flow-control](https://github.com/l
 
 **Validation focus: admission signals and cancellation recovery.** Check the queue-duration header and cancel-burst behavior to detect a missing flow-control gate or requests that leave the path unable to serve.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Priority, fairness, sustained queueing and shedding need a bounded load experiment.
+Priority, fairness, sustained queueing and shedding need a bounded load experiment.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -32,10 +30,10 @@ access, instrumentation and load requirements.
 
 Pick the profile for the optimized-baseline model-server overlay you deployed.
 
-| Model a client sees | Overlay | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | `optimized-baseline/modelserver/gpu/vllm/gke` | [vllm-qwen3-32b-parsers-standalone](vllm-qwen3-32b-parsers-standalone.yaml) |
-| Qwen3-32B on vLLM, reasoning inline, no tool parser | `optimized-baseline/modelserver/amd/vllm/base` | [vllm-qwen3-32b-inline-standalone](vllm-qwen3-32b-inline-standalone.yaml) |
+| Profile for your model configuration | Overlay |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-standalone.yaml) | `optimized-baseline/modelserver/gpu/vllm/gke` |
+| [Qwen3-32B on vLLM, reasoning inline, no tool parser](vllm-qwen3-32b-inline-standalone.yaml) | `optimized-baseline/modelserver/amd/vllm/base` |
 
 ## Run it
 
@@ -145,12 +143,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 95 | 83 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1094 | 680 | 414 |
+| Full library | 1098 | 680 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -163,12 +161,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 95 | 89 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1094 | 922 | 172 |
+| Full library | 1098 | 922 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 

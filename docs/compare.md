@@ -57,6 +57,19 @@ agree; the default, `1`, is the preceding matching run. A case is newly failing 
 window passed it; a mixed history is flaky. A skip is not a verdict, so a throttled night does
 not dilute a window. Each case is read against the newest run of the window that holds it.
 
+## Compare different configurations
+
+`llmdv compare` tracks regressions within one configuration. Runs with different accelerator,
+provider, model or other matching dimensions are not eligible baselines, even with an explicit
+`--baseline`. Keep their identities accurate rather than removing dimensions to force a match.
+
+To investigate differences between configurations, read the two runs' dashboards and recorded
+checks side by side. For a scripted analysis, match `results.jsonl` records on
+`(ingress, case_id, variant)` and explicitly map corresponding ingress IDs if their names differ.
+Compare only checks selected in both runs, review differences in profile expectations and library
+versions, and report skips separately. A difference between configurations is not, by itself,
+a regression. Never join runs on `nodeid` alone; older runs can record different path prefixes.
+
 ## What the sections mean
 
 Cases are matched on `(ingress, case_id, variant)`. Only sections with something in them are
@@ -137,7 +150,7 @@ llmdv job --profile "$P" --remote-output s3://bucket/llmdv --compare --compare-b
 
 `llmdv job --compare` judges the finishing run against published runs and writes
 `comparison.md` and `comparison.json`, which are published with the run and posted with the Slack
-notification. **A regression makes `llmdv job` exit `1` even when every case passed.** A
+notification. **A newly failing case is a regression and makes `llmdv job` exit `1`.** A
 comparison that cannot be made is advisory: `comparison.md` says
 `Comparison unavailable: <reason>` and nothing else changes.
 

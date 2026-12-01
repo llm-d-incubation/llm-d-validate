@@ -6,14 +6,12 @@ Profiles for testing a deployment of llm-d's [agentic-api](https://github.com/ll
 
 ## What it tests
 
-**Validation focus: stateless responses calls used by agentic-api.** Exercise input items, instructions, function output and streamed tool loops because the front-end depends on these router-to-engine exchanges.
+**Validation focus: stateless Responses calls used by agentic-api.** Exercise input items, instructions, function output and streamed tool loops because the front-end depends on these router-to-engine exchanges.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** The profile reaches the router; stateful agentic-api behavior needs a separate ingress.
+The profile reaches the router; stateful agentic-api behavior needs a separate ingress.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,9 +28,9 @@ access, instrumentation and load requirements.
 
 Pick the profile for the model-server overlay you deployed (under `guides/agentic-api/modelserver/`). The guide has one, so there is one profile.
 
-| Model a client sees | Overlay | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | `gpu/vllm/gke` (= `optimized-baseline/modelserver/gpu/vllm/gke`) | [vllm-qwen3-32b-parsers-standalone](vllm-qwen3-32b-parsers-standalone.yaml) |
+| Profile for your model configuration | Overlay |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-standalone.yaml) | `gpu/vllm/gke` (= `optimized-baseline/modelserver/gpu/vllm/gke`) |
 
 ## Run it
 
@@ -142,12 +140,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 107 | 101 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 

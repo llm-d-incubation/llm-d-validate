@@ -6,14 +6,12 @@ Profiles for testing a deployment of llm-d's [optimized-baseline](https://github
 
 ## What it tests
 
-**Validation focus: the baseline router-to-model api contract.** Check advertised models, generation, streaming, parsers and errors because later guide configurations depend on this serving contract.
+**Validation focus: the baseline router-to-model API contract.** Check advertised models, generation, streaming, parsers and errors because later guide configurations depend on this serving contract.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** API correctness does not establish prefix affinity, throughput or backend placement.
+API correctness does not establish prefix affinity, throughput or backend placement.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,16 +28,16 @@ access, instrumentation and load requirements.
 
 Pick the profile for the overlay you deployed (under `guides/optimized-baseline/modelserver/`, as `ACCELERATOR_TYPE/MODEL_SERVER/INFRA_PROVIDER`). A provider overlay changes only node, cache and NCCL settings, so overlays that differ only in provider share a profile.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | `gpu/vllm/base`, `gpu/vllm/gke`, `gpu/vllm/ocp` | [vllm-qwen3-32b-parsers-standalone](vllm-qwen3-32b-parsers-standalone.yaml) |
-| Qwen3-32B on vLLM, reasoning inline, no tool parser | `amd/vllm/amd-ci`, `tpu/v5p/vllm` | [vllm-qwen3-32b-inline-standalone](vllm-qwen3-32b-inline-standalone.yaml) |
-| Qwen3-0.6B on vLLM (an Intel XPU build), reasoning inline, no tool parser | `xpu/vllm` | [vllm-qwen3-0.6b-inline-standalone](vllm-qwen3-0.6b-inline-standalone.yaml) |
-| Qwen3-32B on SGLang, with parsers | `gpu/sglang/gke` | [sglang-qwen3-32b-parsers-standalone](sglang-qwen3-32b-parsers-standalone.yaml) |
-| Qwen3-32B on SGLang, 16k window, with parsers | `tpu/v5p/sglang` | [sglang-qwen3-32b-ctx16k-parsers-standalone](sglang-qwen3-32b-ctx16k-parsers-standalone.yaml) |
-| Qwen3-32B on SGLang, reasoning inline, no tool parser | `amd/sglang/amd-ci` | [sglang-qwen3-32b-inline-standalone](sglang-qwen3-32b-inline-standalone.yaml) |
-| Qwen3-32B on Atom, reasoning inline, no tool parser, window not yet known | `amd/atom/amd-ci` | [atom-qwen3-32b-ctxunknown-inline-standalone](atom-qwen3-32b-ctxunknown-inline-standalone.yaml) |
-| the llm-d inference simulator answering as Qwen3-32B | none: simulator replicas in place of the model server | [sim-qwen3-32b-standalone](sim-qwen3-32b-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-standalone.yaml) | `gpu/vllm/base`, `gpu/vllm/gke`, `gpu/vllm/ocp` |
+| [Qwen3-32B on vLLM, reasoning inline, no tool parser](vllm-qwen3-32b-inline-standalone.yaml) | `amd/vllm/amd-ci`, `tpu/v5p/vllm` |
+| [Qwen3-0.6B on vLLM (an Intel XPU build), reasoning inline, no tool parser](vllm-qwen3-0.6b-inline-standalone.yaml) | `xpu/vllm` |
+| [Qwen3-32B on SGLang, with parsers](sglang-qwen3-32b-parsers-standalone.yaml) | `gpu/sglang/gke` |
+| [Qwen3-32B on SGLang, 16k window, with parsers](sglang-qwen3-32b-ctx16k-parsers-standalone.yaml) | `tpu/v5p/sglang` |
+| [Qwen3-32B on SGLang, reasoning inline, no tool parser](sglang-qwen3-32b-inline-standalone.yaml) | `amd/sglang/amd-ci` |
+| [Qwen3-32B on Atom, reasoning inline, no tool parser, window not yet known](atom-qwen3-32b-ctxunknown-inline-standalone.yaml) | `amd/atom/amd-ci` |
+| [the llm-d inference simulator answering as Qwen3-32B](sim-qwen3-32b-standalone.yaml) | none: simulator replicas in place of the model server |
 
 `sim-qwen3-32b-standalone` is for a cluster without accelerators, such as kind: it runs the guide's router in front of llm-d-inference-sim, so it tests the router, not an engine.
 
@@ -144,12 +142,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 106 | 94 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -162,12 +160,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 100 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -180,12 +178,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 94 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -198,12 +196,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 100 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -216,12 +214,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 92 | 14 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 648 | 444 |
+| Full library | 1096 | 648 | 448 |
 
 Planned skips by class:
 
 - **Default:** 14 `undeclared`.
-- **Full library:** 444 `undeclared`.
+- **Full library:** 448 `undeclared`.
 
 </details>
 
@@ -234,12 +232,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 94 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -252,12 +250,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 94 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -270,12 +268,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 106 | 100 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -314,6 +312,10 @@ Every workflow runs standalone: the client calls the `<GUIDE_NAME>-epp` Service 
 
 `sim-qwen3-32b-standalone` is not a workflow: it runs the guide's router in front of llm-d-inference-sim, for local or automated testing without accelerators.
 
-These workflows run the guide's `test_sets.default` (`parts/common.yaml`). The workflows that run every case with `--full-suite`, one per configuration, are listed in [Broader validation assignments](../README.md#for-maintainers).
+For manual guide validation, run the profile's `test_sets.default` from `parts/common.yaml`.
+[Broader validation assignments](../README.md#for-maintainers) recommend which configurations
+also need full-library checks. These are coverage recommendations, not a statement that the
+upstream workflows execute them. The [proposed nightly integration](../../../deploy/llm-d-nightly/README.md)
+starts with opt-in router smoke checks.
 
 </details>

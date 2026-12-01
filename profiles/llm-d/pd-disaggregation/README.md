@@ -6,14 +6,12 @@ Profiles for testing a deployment of llm-d's [pd-disaggregation](https://github.
 
 ## What it tests
 
-**Validation focus: api correctness through the disaggregated path.** Exercise fields, errors and streaming so changes introduced by the routing sidecar or either engine become visible to the client.
+**Validation focus: API correctness through the disaggregated path.** Exercise fields, errors and streaming so changes introduced by the routing sidecar or either engine become visible to the client.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** A successful response does not establish that prefill and decode were actually split.
+A successful response does not establish that prefill and decode were actually split.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,13 +28,13 @@ access, instrumentation and load requirements.
 
 Pick the profile for the overlay you deployed (under `guides/pd-disaggregation/modelserver/`). Prefill and decode carry the same model id, window and parser flags, so a client sees one model.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| gpt-oss-120b on vLLM v0.31.0 (also the ROCm build), with reasoning and tool-call parsers | `gpu/vllm/gke/base`, `gpu/vllm/coreweave`, `gpu/vllm/ocp`, `amd/vllm/nixl/amd-ci` | [vllm-gpt-oss-120b-parsers-standalone](vllm-gpt-oss-120b-parsers-standalone.yaml) |
-| gpt-oss-120b on SGLang v0.5.22, no parsers: the reasoning text arrives in `content`, and no tool calls | `gpu/sglang/gke` | [sglang-gpt-oss-120b-inline-standalone](sglang-gpt-oss-120b-inline-standalone.yaml) |
-| Qwen3-32B on vLLM v0.32.0-rc.2 (llm-d ROCm build), reasoning inline, no tool parser | `amd/vllm/moriio/amd-ci-1p1d-tp8` | [vllm-qwen3-32b-inline-standalone](vllm-qwen3-32b-inline-standalone.yaml) |
-| Qwen3-32B on vllm-tpu v0.31.0, 9216-token window, with parsers | `tpu/v5p/vllm` | [vllm-qwen3-32b-ctx9k-parsers-standalone](vllm-qwen3-32b-ctx9k-parsers-standalone.yaml) |
-| Qwen3-0.6B on llm-d-xpu v1.0.0, 32000-token window, no parsers | `xpu/vllm` | [vllm-qwen3-0.6b-ctx32000-inline-standalone](vllm-qwen3-0.6b-ctx32000-inline-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [gpt-oss-120b on vLLM v0.31.0 (also the ROCm build), with reasoning and tool-call parsers](vllm-gpt-oss-120b-parsers-standalone.yaml) | `gpu/vllm/gke/base`, `gpu/vllm/coreweave`, `gpu/vllm/ocp`, `amd/vllm/nixl/amd-ci` |
+| [gpt-oss-120b on SGLang v0.5.22, no parsers: the reasoning text arrives in `content`, and no tool calls](sglang-gpt-oss-120b-inline-standalone.yaml) | `gpu/sglang/gke` |
+| [Qwen3-32B on vLLM v0.32.0-rc.2 (llm-d ROCm build), reasoning inline, no tool parser](vllm-qwen3-32b-inline-standalone.yaml) | `amd/vllm/moriio/amd-ci-1p1d-tp8` |
+| [Qwen3-32B on vllm-tpu v0.31.0, 9216-token window, with parsers](vllm-qwen3-32b-ctx9k-parsers-standalone.yaml) | `tpu/v5p/vllm` |
+| [Qwen3-0.6B on llm-d-xpu v1.0.0, 32000-token window, no parsers](vllm-qwen3-0.6b-ctx32000-inline-standalone.yaml) | `xpu/vllm` |
 
 ## Run it
 
@@ -145,12 +143,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 121 | 107 | 14 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 659 | 433 |
+| Full library | 1096 | 659 | 437 |
 
 Planned skips by class:
 
 - **Default:** 14 `undeclared`.
-- **Full library:** 433 `undeclared`.
+- **Full library:** 437 `undeclared`.
 
 </details>
 
@@ -163,12 +161,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 121 | 115 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -181,12 +179,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 121 | 109 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -199,12 +197,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 121 | 115 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -217,12 +215,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 121 | 109 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 

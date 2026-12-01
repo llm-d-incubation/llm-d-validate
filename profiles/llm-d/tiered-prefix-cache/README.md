@@ -8,12 +8,10 @@ Profiles for testing a deployment of llm-d's [tiered-prefix-cache](https://githu
 
 **Validation focus: serving correctness with cache offloading configured.** Exercise shared-prefix completions and the API contract because offloading must preserve the answers seen by clients.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** Offload/load-back events and tier hits require engine metrics; ordinary responses do not prove offloading works.
+Offload/load-back events and tier hits require engine metrics; ordinary responses do not prove offloading works.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,13 +28,13 @@ access, instrumentation and load requirements.
 
 Pick the profile for the overlay you deployed (under `guides/tiered-prefix-cache/modelserver/`). The connector (`lmcache-connector` or `native`) and the tier (`cpu` or `fs`) don't change what a client sees, so they share a profile.
 
-| Model a client sees | Overlays | Profile |
-| --- | --- | --- |
-| Qwen3-32B on vLLM, with reasoning and tool-call parsers | `gpu/vllm/<connector>/cpu/<provider>` | [vllm-qwen3-32b-parsers-standalone](vllm-qwen3-32b-parsers-standalone.yaml) |
-| Qwen3-32B on vLLM, reasoning inline, no tool parser | `amd/vllm/<connector>/<tier>/amd-ci`, `tpu/v5p/vllm/native/cpu`, `xpu/vllm/native/cpu/base` | [vllm-qwen3-32b-inline-standalone](vllm-qwen3-32b-inline-standalone.yaml) |
-| Qwen3-8B on vLLM, 20k window, reasoning inline | `xpu/vllm/lmcache-connector/cpu/base` | [vllm-qwen3-8b-ctx20k-inline-standalone](vllm-qwen3-8b-ctx20k-inline-standalone.yaml) |
-| Qwen3-32B on SGLang, with parsers | `gpu/sglang/native/cpu/gke` | [sglang-qwen3-32b-parsers-standalone](sglang-qwen3-32b-parsers-standalone.yaml) |
-| Qwen3-32B on SGLang, 16k window, with parsers | `tpu/v5p/sglang/native/cpu` | [sglang-qwen3-32b-ctx16k-parsers-standalone](sglang-qwen3-32b-ctx16k-parsers-standalone.yaml) |
+| Profile for your model configuration | Overlays |
+| --- | --- |
+| [Qwen3-32B on vLLM, with reasoning and tool-call parsers](vllm-qwen3-32b-parsers-standalone.yaml) | `gpu/vllm/<connector>/cpu/<provider>` |
+| [Qwen3-32B on vLLM, reasoning inline, no tool parser](vllm-qwen3-32b-inline-standalone.yaml) | `amd/vllm/<connector>/<tier>/amd-ci`, `tpu/v5p/vllm/native/cpu`, `xpu/vllm/native/cpu/base` |
+| [Qwen3-8B on vLLM, 20k window, reasoning inline](vllm-qwen3-8b-ctx20k-inline-standalone.yaml) | `xpu/vllm/lmcache-connector/cpu/base` |
+| [Qwen3-32B on SGLang, with parsers](sglang-qwen3-32b-parsers-standalone.yaml) | `gpu/sglang/native/cpu/gke` |
+| [Qwen3-32B on SGLang, 16k window, with parsers](sglang-qwen3-32b-ctx16k-parsers-standalone.yaml) | `tpu/v5p/sglang/native/cpu` |
 
 ## Run it
 
@@ -138,12 +136,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 88 | 82 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -156,12 +154,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 88 | 82 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -174,12 +172,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 88 | 76 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 
@@ -192,12 +190,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 88 | 82 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 920 | 172 |
+| Full library | 1096 | 920 | 176 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 176 `undeclared`.
 
 </details>
 
@@ -210,12 +208,12 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 88 | 76 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 678 | 414 |
+| Full library | 1096 | 678 | 418 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 414 `undeclared`.
+- **Full library:** 418 `undeclared`.
 
 </details>
 

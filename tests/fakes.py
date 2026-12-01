@@ -1267,7 +1267,7 @@ class FakeFleet:
         cueless_eos: bool = False,
         completions_end_at_once: bool = False,
         serve_missing_model: bool = False,
-        openai_reasons: bool = False,
+        openai_reasons: bool | str = False,
     ) -> None:
         self.model = model
         # A generic tool-calling model for the tools suite; see tests/tool_engine.py.

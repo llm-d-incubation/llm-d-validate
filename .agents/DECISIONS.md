@@ -47,10 +47,12 @@ case reaches into a layer, running it at another layer stops being a comparison.
 
 ## Declare, then verify
 
-A profile declares what a fleet is and what it supports, and the `contract` suite checks every
-declaration against the live fleet in **both** directions: declared present but absent fails
-(the surface regressed), and declared absent but present fails too (the profile is stale and
-the surface is going untested).
+A profile declares what a fleet is and what it should support. The `contract` suite checks
+surface presence in **both** directions: declared present but absent fails (the surface
+regressed), and declared absent but present fails too (the profile is stale and the surface is
+going untested). It also checks header dispositions where they are observable. Other declarations
+are checked by the cases that use them, subject to their selection and instrumentation needs;
+a contract-suite pass does not validate every profile field.
 
 *Why:* a declaration nobody verifies is a comment. One-directional checking lets coverage drain
 silently: a surface that appears after the profile was written is never tested, and nobody is

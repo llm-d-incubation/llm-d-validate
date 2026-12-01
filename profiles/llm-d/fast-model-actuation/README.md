@@ -6,14 +6,12 @@ Profiles for testing a deployment of llm-d's [fast-model-actuation](https://gith
 
 ## What it tests
 
-**Validation focus: api integrity through the requester tcp proxy.** Exercise streaming and HTTP transport edges because the proxy must preserve the engine’s responses and connection behavior.
+**Validation focus: API integrity through the requester TCP proxy.** Exercise streaming and HTTP transport edges because the proxy must preserve the engine’s responses and connection behavior.
 
-**What a pass establishes:** the checks that actually executed held at the reachable ingress
-during this run. Skipped checks remain coverage gaps. **Coverage boundary:** These checks do not establish activation time or the actuation mechanism itself.
+These checks do not establish activation time or the actuation mechanism itself.
 
-These focused defaults are a starting point for validating a production deployment. Add coverage
-for the APIs, clients and operating conditions you rely on; see
-[Growing coverage toward production](../../../docs/getting-started.md#widen-coverage).
+A pass applies to the checks that ran. [Widen coverage](../../../docs/getting-started.md#widen-coverage)
+for the APIs, clients and operating conditions your deployment needs.
 
 <details>
 <summary>Why these checks relate to the guide</summary>
@@ -30,9 +28,9 @@ access, instrumentation and load requirements.
 
 Pick the profile for the platform you applied (`kubectl apply -k platform/<INFRA_PROVIDER>`). The two platforms change only how the launcher reaches the node's GPUs, so they share a profile.
 
-| Model a client sees | What you applied | Profile |
-| --- | --- | --- |
-| Qwen3-0.6B on vLLM, the model's 40960-token window, no reasoning or tool-call parsers | `platform/gke`, `platform/ocp` | [vllm-qwen3-0.6b-inline-standalone](vllm-qwen3-0.6b-inline-standalone.yaml) |
+| Profile for your model configuration | What you applied |
+| --- | --- |
+| [Qwen3-0.6B on vLLM, the model's 40960-token window, no reasoning or tool-call parsers](vllm-qwen3-0.6b-inline-standalone.yaml) | `platform/gke`, `platform/ocp` |
 
 ## Run it
 
@@ -147,12 +145,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 119 | 107 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1092 | 684 | 408 |
+| Full library | 1096 | 684 | 412 |
 
 Planned skips by class:
 
 - **Default:** 12 `undeclared`.
-- **Full library:** 408 `undeclared`.
+- **Full library:** 412 `undeclared`.
 
 </details>
 

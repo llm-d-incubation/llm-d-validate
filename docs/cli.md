@@ -132,12 +132,18 @@ coarser view: surfaces per ingress.
 
 ### Driving a real Claude Code client
 
+Set `P` to a profile that declares the client, then choose one generation or the tool-using sessions:
+
 ```sh
-llmdv verify --profile P --client claude-code -k test_claude_code_smoke   # one generation, tools disabled
-llmdv verify --profile P -k test_sessions                                 # the tool-using sessions
+# One generation, tools disabled.
+llmdv verify --profile "$P" --full-suite --client claude-code -k test_claude_code_smoke
+# Tool-using sessions.
+llmdv verify --profile "$P" --full-suite --client claude-code -k test_sessions
 ```
 
-These run the client binary through a local recording relay. The profile must declare a pinned
+`--full-suite` makes these cases available even when the profile's default omits real clients;
+the client and keyword filters select the requested checks. These run the client binary
+through a local recording relay. The profile must declare a pinned
 binary under [`clients`](../profiles/REFERENCE.md#clients) and an ingress must declare
 `messages`; sessions also need `capabilities.client_sessions`. The runner image ships a pinned
 binary ([deploy/README.md](../deploy/README.md)).
@@ -208,7 +214,7 @@ expose this" with "`llmdv` cannot test it yet" reads as coverage.
 
 | Class | Meaning |
 | --- | --- |
-| `undeclared` | the fleet does not expose this; nothing is wrong |
+| `undeclared` | the profile does not declare what this check needs; the skip does not establish whether the deployment supports it |
 | `not_implemented` | `llmdv` cannot drive it yet; a gap in the tool |
 | `requires_instrumentation` | needs an instrumented backend to observe, or the ingress's local port (`localhost`, `127.0.0.1`, `[::1]`) stopped accepting connections mid-run and still refuses them |
 | `requires_load` | needs a load experiment, i.e. a system test |

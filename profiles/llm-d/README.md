@@ -59,7 +59,9 @@ not guarantee complete API or production coverage. See
 [growing coverage toward production](../../docs/getting-started.md#widen-coverage).
 
 The broader-validation assignments below are maintainer guidance for avoiding duplicate
-qualification work across shared configurations. They do not restrict what you can test.
+qualification work across shared configurations. They do not restrict what you can test or
+mean that upstream nightlies already run those checks. The [proposed nightly integration](../../deploy/llm-d-nightly/README.md)
+is opt-in and starts with router smoke checks; having a profile here does not enable it.
 
 ## Not covered
 
@@ -140,7 +142,7 @@ configuration. Where optimized-baseline covers it, use that profile's validation
 Each profile below is `<guide>/<engine>-<model part>[-<variant>]-standalone`. GPU means NVIDIA GPU, XPU
 Intel XPU.
 
-| Profile that runs `--full-suite` | Accelerator | Also deploys it (default test set only) |
+| Recommended profile for `--full-suite` | Accelerator | Other guides sharing the configuration |
 | --- | --- | --- |
 | `wide-ep/vllm-deepseek-r1-0528-tools` | GPU | — |
 | `wide-ep/vllm-deepseek-v2-lite-chat-ctx2k-inline` | XPU | — |
@@ -166,10 +168,10 @@ Intel XPU.
 | `optimized-baseline/vllm-qwen3-32b-inline` | TPU | tiered-prefix-cache |
 | `optimized-baseline/vllm-qwen3-32b-parsers` | GPU | agentic-api, async-multitenant, flow-control, keda-epp\*, precise-prefix-cache-routing, tiered-prefix-cache |
 
-\* One of this guide's workflows for the configuration runs `--full-suite` too. Two workflows run a different
-engine build from the rest of their configuration, so each runs `--full-suite`: pd-disaggregation's
+\* These configurations also need a full-library validation run for their distinct engine
+builds: pd-disaggregation's
 `amd-ci-acc-rocm-vllm-moriio` (vllm-openai-rocm v0.32.0-rc.2, an llm-d build) and keda-epp's
-`ibm-acc-gpu-vllm-x` (vLLM's floating `nightly` image). A workflow whose engine image changes runs
+`ibm-acc-gpu-vllm-x` (vLLM's floating `nightly` image). When an engine image changes, run
 `--full-suite` once on the new build; `llmdv compare` reports the build change (`the stack changed`).
 
 </details>
