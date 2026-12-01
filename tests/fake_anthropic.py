@@ -260,10 +260,33 @@ def _answer(body: dict, defect: str | None) -> str:
     return markers[-1] if markers else "ok"
 
 
+def _default_thought(config: dict, body: dict) -> tuple[str, str | None]:
+    """Thinking a model that reasons by default writes unasked, and the stop sequence it meets.
+
+    `reasons: true` matches stop sequences in the thinking as in the answer, as vLLM does;
+    `reasons: stop_skips_reasoning` matches the answer only, as vLLM does with
+    vllm-project/vllm#64088. Only the capital question reasons; other prompts answer directly.
+    """
+    reasons = config.get("reasons")
+    if not reasons or "capital of France" not in " ".join(_visible(body, None)):
+        return "", None
+    thought = "The user asks for the capital of France, one word."
+    if reasons == "stop_skips_reasoning":
+        return thought, None
+    hits = [s for s in body.get("stop_sequences") or [] if s in thought]
+    if not hits:
+        return thought, None
+    first = min(hits, key=thought.index)
+    return thought[: thought.index(first)], first
+
+
 def generate(config: dict, body: dict, model: str) -> dict:
     defect = config.get("defect")
-    text = _answer(body, defect)
+    thought, cut_by = _default_thought(config, body)
+    text = "Paris" if thought and not cut_by else "" if cut_by else _answer(body, defect)
     stop_reason, stop_sequence = "end_turn", None
+    if cut_by:
+        stop_reason, stop_sequence = "stop_sequence", cut_by
     sequences = [s for s in body.get("stop_sequences") or [] if s in text]
     if sequences and defect != "ignores_stop_sequence":
         first = min(sequences, key=text.index)
@@ -284,7 +307,9 @@ def generate(config: dict, body: dict, model: str) -> dict:
         thinking = "adaptive"
     if thinking in ("enabled", "adaptive") and limit != 0:
         content.append({"type": "thinking", "thinking": "weighing it up", "signature": "sig-fake"})
-    if limit != 0:
+    elif thought and limit != 0:
+        content.append({"type": "thinking", "thinking": thought, "signature": "sig-fake"})
+    if limit != 0 and not cut_by:
         content.append({"type": "text", "text": text})
     if defect == "bad_stop_reason":
         stop_reason = "stop"

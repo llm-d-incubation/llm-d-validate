@@ -51,6 +51,14 @@ documents stop as unsupported on reasoning models such as o3 and o4-mini. vLLM p
 [#52393](https://github.com/vllm-project/vllm/issues/52393), remain unmerged as of 2026-10-15.
 `llmdv` checks stopping in answer text, not reasoning-channel isolation. A prompt that does not
 quote the stop string still cannot guarantee the model will never reason with that string.
+Measured 2026-11-30 on a vLLM 0.34 build with a reasoning parser, at temperature 0, on both
+Chat and Messages: a two-word stop string taken from the start of the same request's reasoning
+ended the request after one word of reasoning, with an empty answer, HTTP 200 and a normal
+finish (`stop` on Chat; `stop_sequence` on Messages, naming the string). Without the stop
+string, the same request answered. [vllm#64088](https://github.com/vllm-project/vllm/pull/64088)
+(open) matches stop strings only in the answer, on Chat, batch Chat, Messages and Cohere chat,
+when the server runs a reasoning parser; `/v1/responses` is unchanged. A fleet that carries it
+declares `stop_skips_reasoning`, and `field_options.stop_skips_reasoning` checks it.
 
 **Greedy sampling permits only one choice in vLLM.** Chat requests with `temperature: 0`
 and `n: 2` fail with `400: n must be 1 when using greedy sampling, got 2.` even on a deployment

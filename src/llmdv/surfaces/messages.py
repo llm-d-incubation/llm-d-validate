@@ -124,6 +124,7 @@ class Messages(Surface):
         {
             "cache_usage",
             "image_input",
+            "stop_strings",
             "structured_output",
             "tool_loop",
             "tools",
@@ -177,6 +178,11 @@ class Messages(Surface):
             prompt,
             output_config={"format": {"type": "json_schema", "schema": schema}},
         )
+
+    def stop_body(
+        self, model: str, max_tokens: int, prompt: str, stops: list[str]
+    ) -> dict[str, Any]:
+        return self.minimal_body(model, max_tokens, prompt, stop_sequences=list(stops))
 
     def image_body(self, model: str, max_tokens: int, prompt: str, *pngs: bytes) -> dict[str, Any]:
         sources = [

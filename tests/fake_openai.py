@@ -8,7 +8,8 @@ stack gets one of those wrong, and `field_status` answers a named request field 
 status, as an ingress that refuses or crashes on it does. With `reasons`, Chat writes the count
 it is asked for in its reasoning first unless the request turns reasoning off, and a stop string
 matches there as in the answer, as vLLM does: a healthy engine, since stop with reasoning on has
-no contract.
+no contract. `reasons="stop_skips_reasoning"` matches stop strings in the answer only, as vLLM
+does with vllm-project/vllm#64088.
 
 Tokens are whitespace-delimited pieces of the answer, so a count is easy to reason about.
 """
@@ -317,7 +318,7 @@ def reply(
     model: str,
     defect: str | None,
     field_status: dict | None,
-    reasons: bool = False,
+    reasons: bool | str = False,
 ) -> tuple[int, dict | None, str | None]:
     """(status, JSON payload, SSE text) for one Chat or Completions request."""
     for name, status in (field_status or {}).items():
@@ -369,7 +370,7 @@ def _stop_in_thought(
 
 
 def _chat(
-    body: dict, model: str, defect: str | None, reasons: bool = False
+    body: dict, model: str, defect: str | None, reasons: bool | str = False
 ) -> tuple[int, dict | None, str | None]:
     prompt_tokens = max(1, len(_prompt(body, "", defect).split())) + len(_number_text(body, defect))
     n = body.get("n") or 1
@@ -388,6 +389,13 @@ def _chat(
     if reasons and "Count from 1 to 10" in asked and not _reasoning_off(body):
         thought = ["The user wants", " 1, 2, 3, 4, 5, 6, 7, 8, 9, 10", ". Write it."]
         thought, pieces, finish, matched = _stop_in_thought(body, thought, pieces, finish, matched)
+    if reasons and "capital of France" in asked and not _reasoning_off(body):
+        thought = ["The user asks", " for the capital", " of France", ", one word."]
+        pieces, finish, matched = ["Paris"], "stop", None
+        if reasons != "stop_skips_reasoning":
+            thought, pieces, finish, matched = _stop_in_thought(
+                body, thought, pieces, finish, matched
+            )
     if thought:
         thought, pieces, finish = _after_thought(body, defect, thought, pieces, finish)
     if defect == "cut_reasoning_in_content":

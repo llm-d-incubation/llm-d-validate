@@ -140,12 +140,12 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 95 | 89 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1094 | 922 | 172 |
+| Full library | 1096 | 922 | 174 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
-- **Full library:** 172 `undeclared`.
+- **Full library:** 174 `undeclared`.
 
 </details>
 

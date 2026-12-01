@@ -130,14 +130,14 @@ The default is also `--all-test-sets` for these profiles.
 
 | Scope | Selected | Planned run | Planned skip |
 | --- | ---: | ---: | ---: |
-| Default | 2140 | 2086 | 54 |
+| Default | 2144 | 2086 | 58 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2140 | 2086 | 54 |
+| Full library | 2144 | 2086 | 58 |
 
 Planned skips by class:
 
-- **Default:** 54 `undeclared`.
-- **Full library:** 54 `undeclared`.
+- **Default:** 58 `undeclared`.
+- **Full library:** 58 `undeclared`.
 
 </details>
 
@@ -148,14 +148,14 @@ Planned skips by class:
 
 | Scope | Selected | Planned run | Planned skip |
 | --- | ---: | ---: | ---: |
-| Default | 2142 | 2032 | 110 |
+| Default | 2146 | 2032 | 114 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2142 | 2032 | 110 |
+| Full library | 2146 | 2032 | 114 |
 
 Planned skips by class:
 
-- **Default:** 110 `undeclared`.
-- **Full library:** 110 `undeclared`.
+- **Default:** 114 `undeclared`.
+- **Full library:** 114 `undeclared`.
 
 </details>
 
@@ -166,14 +166,14 @@ Planned skips by class:
 
 | Scope | Selected | Planned run | Planned skip |
 | --- | ---: | ---: | ---: |
-| Default | 2142 | 2107 | 35 |
+| Default | 2146 | 2107 | 39 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2142 | 2107 | 35 |
+| Full library | 2146 | 2107 | 39 |
 
 Planned skips by class:
 
-- **Default:** 35 `undeclared`.
-- **Full library:** 35 `undeclared`.
+- **Default:** 39 `undeclared`.
+- **Full library:** 39 `undeclared`.
 
 </details>
 

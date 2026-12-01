@@ -169,6 +169,7 @@ SURFACE_FEATURES = frozenset(
         "json_object",
         "reasoning_usage",
         "render",
+        "stop_strings",
         "structured_output",
         "tool_loop",
         "tools",
@@ -237,6 +238,12 @@ class Surface(WireSurface, Protocol):
 
     def image_url_body(self, model: str, max_tokens: int, prompt: str, url: str) -> dict[str, Any]:
         """Feature-gated: the same turn with one image named by URL for the fleet to fetch."""
+        ...
+
+    def stop_body(
+        self, model: str, max_tokens: int, prompt: str, stops: list[str]
+    ) -> dict[str, Any]:
+        """Feature-gated: a request with client stop strings, on surfaces declaring stop_strings."""
         ...
 
     def tools_body(
