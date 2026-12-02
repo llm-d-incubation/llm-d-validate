@@ -21,8 +21,11 @@ kubectl config current-context 2>/dev/null || oc whoami --show-context 2>/dev/nu
 for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3 AWS_BUCKET; do [ -n "${!v}" ] && echo "$v set"; done
 ```
 
-For a release install, confirm the profile checkout tag matches the package version; profiles
-and shared parts come from the checkout. Activate the environment before running skill snippets.
+A matching release tag is the simplest source of compatible profiles and shared parts. A
+separately selected profile revision is also supported: record both versions and validate/plan
+with the installed runtime before running. New skills can require a newer checkout than the
+release; check runtime help rather than assuming every documented option is available. Activate
+the environment before running skill snippets.
 Do not replace an installed release with editable source just because `.venv` is absent.
 
 `${!v}` is bash; in zsh use `${(P)v}`. Never `echo` a credential's value: test it with `[ -n "$VAR" ]`.
@@ -35,7 +38,7 @@ Do not replace an installed release with editable source just because `.venv` is
 | `curl`, `jq` | hand checks and probes | install them; `python3 -m json.tool` stands in for pretty-printing only |
 | An endpoint URL and any credentials its ingress declares | live runs at that layer | ask the person; authentication depends on the deployment, not whether the ingress is a gateway or router |
 | `gh`, logged in | issue and PR search, filing | the person searches or files from the browser; you draft |
-| Bucket credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, exported) and the `aws` CLI | published runs, `llmdv compare --from s3://…`, publishing | compare local run directories; ask someone with access to pull a run |
+| Bucket credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, exported) and the `aws` CLI | published runs, `llmdv compare --from s3://…`, publishing | use a local published archive for comparison; ask someone with access to retrieve a published run |
 | `kubectl` or `oc`, logged into the cluster that serves the model | Routes, pod logs, deployment arguments, port-forwards | ask the deployment's owner |
 
 `kubectl` and `oc` are interchangeable for the read-only `get` and `logs` commands the skills use

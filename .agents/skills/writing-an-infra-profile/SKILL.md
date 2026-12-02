@@ -17,8 +17,8 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
    and load credentials without printing them. Never mutate the cluster.
 3. Measure deployment facts and confirm layer identities with read-only evidence. Follow
    [the probing skill](../probing-a-fleet-before-asserting/SKILL.md) before asserting live behavior.
-4. Declare intended behavior; record probes separately. Cover every eligible vocabulary value
-   for the target surfaces, respecting schema constraints. Name each exclusion and its reason;
+4. Declare intended behavior; record probes separately. Review vocabulary values
+   relevant to the target surfaces and declare the intended contract, respecting schema constraints. Name each exclusion and its reason;
    an unprobed or failing promised feature is not an exclusion.
 5. Validate, explain and plan offline; then, within the authorized live scope, run
    `--full-suite -m contract` before broader verification of a newly authored profile.
@@ -29,9 +29,27 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
 8. Keep committed profiles, comments, issues and PRs free of cluster-identifying details.
    Update the folder README and generated selection section with the profile.
 
+## Update an existing stack or guide profile
+
+Use `profile explain` to find which file owns a value before editing a shared part. Distinguish
+an intended deployment change from a profile error and from a failure needing triage. Preserve
+comparison identity unless the configuration genuinely changes; free-form labels do not isolate
+baselines. Check model IDs and auth independently per ingress, and model `fronts` as actual
+forwarding relationships, not guessed product ordering.
+
+For guide updates, read the guide and deployed overlays at the relevant upstream revision;
+use [tracking-llm-d-guide-drift](../tracking-llm-d-guide-drift/SKILL.md) for upstream changes.
+Explain what the profile validates about that guide and what still needs load or instruments.
+Use `fleet_policy: dedicated` for the intended functional coverage unless the owner requires
+shared policy. Keep measured sentinel values distinct from unseeded placeholders.
+
+Validate and plan every affected combination and named test set, not just the file edited.
+Report declaration/selection changes and whether they were validated offline or live.
+
 ## Test sets for shorter runs
 
-Respect requested scope. Use the [CLI selection rules](../../../docs/cli.md#test-sets-and-coverage)
+Use [selecting-profile-tests](../selecting-profile-tests/SKILL.md) to choose coverage from the
+deployment’s promises and available evidence. Respect requested scope. Use the [CLI selection rules](../../../docs/cli.md#test-sets-and-coverage)
 and report partial coverage as partial coverage. A smaller test set does not justify removing
 an intended capability. The broader-validation requirements for maintained guide profiles appear below.
 
@@ -48,6 +66,9 @@ Write each fact once; name combinations by client-visible configuration, and dis
 with identity flags, never labels.
 
 ### Profiles for an llm-d guide
+
+For the complete guide-owner workflow, start with
+[validating-an-llm-d-guide](../validating-an-llm-d-guide/SKILL.md); this skill owns the profile work.
 
 Read nightly workflows, deploy scripts, rendered overlays, `guide.yaml` and the guide README.
 Profile the configurations those workflows deploy; record disagreements with other sources. Follow the
