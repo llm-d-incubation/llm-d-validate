@@ -6,7 +6,7 @@ A case records what it observed, then asserts what the API defines: not what one
 happens to do today.
 
 Read [architecture.md](architecture.md) for the layout, and
-[GROUND-TRUTH.md](../.agents/GROUND-TRUTH.md) before you assert anything about a live response.
+[GROUND-TRUTH.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/GROUND-TRUTH.md) before you assert anything about a live response.
 
 ## Anatomy of a case
 
@@ -224,10 +224,10 @@ fixture shared by suites in `src/llmdv/suites/conftest.py`.
       `python -m pytest tests/ -q -n auto` pass.
 
 Contributor process (issues, sign-off, PR description) is in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/CONTRIBUTING.md).
 
 ## For agents
 
 Agents follow the `writing-a-test-case` skill,
-[`.agents/skills/writing-a-test-case/SKILL.md`](../.agents/skills/writing-a-test-case/SKILL.md),
+[`.agents/skills/writing-a-test-case/SKILL.md`](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/skills/writing-a-test-case/SKILL.md),
 which provides a checklist and links to these procedures.

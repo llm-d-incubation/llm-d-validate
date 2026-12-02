@@ -1,7 +1,7 @@
 # Architecture
 
 How `llmdv` is laid out, what each part does, and the invariants that keep its results meaningful.
-For the profile format see [profiles/README.md](../profiles/README.md); for what is tested, see
+For the profile format see [profiles/README.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/README.md); for what is tested, see
 [test-suites.md](test-suites.md).
 
 ## The core model
@@ -160,7 +160,7 @@ The one place modules are described. Paths are under `src/llmdv/`.
 | Module | Responsible for |
 | --- | --- |
 | `cli/` | One `*_cmd.py` per subcommand; `verify_cmd.py` embeds pytest and owns the run directory, publishing it however verification ends. `exit_codes.py` holds the codes. |
-| `profile/` | The profile schema (`schema.py`: dataclasses, `Disposition`, `SkipClass`), loading with every problem reported by path (`loader.py`), `extends` (`compose.py`), the layer graph (`topology.py`). Fields: [REFERENCE.md](../profiles/REFERENCE.md). |
+| `profile/` | The profile schema (`schema.py`: dataclasses, `Disposition`, `SkipClass`), loading with every problem reported by path (`loader.py`), `extends` (`compose.py`), the layer graph (`topology.py`). Fields: [REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md). |
 | `ingress/` | What a response reveals, not per-product adapters: `signals.py` is the one table of headers and body markers (`version`, `backend`, `recorded`, `signature`), read at every ingress; `base.py` builds `ServedBy` and the ingress's recording client. A new product needs no code. |
 | `surfaces/` | Per-API wire shapes: Chat, Completions, Responses, Messages and render, plus surface-neutral builders so a case never writes a wire field. `SURFACE_PATHS` lists every declarable surface. |
 | `http/` | The recording client (raw httpx; `SdkRecorder` for SDK cases), the SSE reader, `redact.py` (the single source of scrubbing) and curl generation. |
@@ -215,4 +215,4 @@ steps are in [Extending llmdv](extending.md); for a new case or suite, start wit
 ## Testing your change
 
 The commands for the offline suite and lint are in
-[CONTRIBUTING.md](../CONTRIBUTING.md#development-and-testing).
+[CONTRIBUTING.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/CONTRIBUTING.md#development-and-testing).

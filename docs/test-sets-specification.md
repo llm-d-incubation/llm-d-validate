@@ -2,7 +2,7 @@
 
 Implementation/design record for the migration to `test_sets`. For current user instructions,
 read [Selection and coverage](cli.md#test-sets-and-coverage); field semantics live in
-[the profile reference](../profiles/REFERENCE.md#test_sets). The migration and acceptance sections
+[the profile reference](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#test_sets). The migration and acceptance sections
 below describe the implementation work, not additional steps for a new user.
 
 ## Core model

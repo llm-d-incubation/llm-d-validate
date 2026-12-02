@@ -4,7 +4,7 @@
 #
 #   ./install.sh              install the library
 #   ./install.sh --s3         also install boto3, for --remote-output s3://...
-#   ./install.sh --dev        also install ruff, pre-commit, pytest-xdist and both publishing backends
+#   ./install.sh --dev        also install ruff, pre-commit, pytest-xdist, mkdocs-material and both publishing backends
 #   ./install.sh --recreate   throw the virtualenv away and start again
 #
 # Idempotent: re-running is the normal way to pick up a dependency change.

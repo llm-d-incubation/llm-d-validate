@@ -1,7 +1,7 @@
 # Getting started
 
 Run a small check against a deployed endpoint, read its evidence, then widen coverage. This
-walkthrough uses a local machine; [cluster jobs](../deploy/README.md) use the same profiles and
+walkthrough uses a local machine; [cluster jobs](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md) use the same profiles and
 produce the same kind of run directory.
 
 ## Install
@@ -14,8 +14,8 @@ from the checkout. Keep the directory structure intact rather than downloading a
 | How you want to run | Installation |
 | --- | --- |
 | Local released tool | Clone the release tag and install from PyPI, as below |
-| Released container | Clone the same tag for profiles and use the [matching image](../deploy/README.md#use-the-released-image-locally); host Python is not required |
-| Develop or run source changes | Follow [source installation and builds](../CONTRIBUTING.md#development-and-testing) |
+| Released container | Clone the same tag for profiles and use the [matching image](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md#use-the-released-image-locally); host Python is not required |
+| Develop or run source changes | Follow [source installation and builds](https://github.com/llm-d-incubation/llm-d-validate/blob/main/CONTRIBUTING.md#development-and-testing) |
 
 These examples pair release `v0.1.4` with package version `0.1.4`:
 
@@ -54,7 +54,7 @@ store. Never put their values in committed profiles or shared output.
 
 ## Test a deployed llm-d guide
 
-Find your deployment in the [guide catalog](../profiles/llm-d/README.md). Its README maps
+Find your deployment in the [guide catalog](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/README.md). Its README maps
 configurations to profiles. The following example is for optimized-baseline's Qwen3-32B/vLLM
 configuration with parsers; use the matching profile for your own deployment:
 
@@ -64,7 +64,7 @@ export LLMDV_ROUTER_URL='https://your-router.example'
 ```
 
 Replace the example URL. These profiles target the router directly and declare no authentication.
-To test more layers, follow [adding a gateway or engine](../profiles/README.md#include-a-gateway-or-engine).
+To test more layers, follow [adding a gateway or engine](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/README.md#include-a-gateway-or-engine).
 Continue at [Start with a smoke check](#start-with-a-smoke-check).
 
 ## Run your own stack
@@ -201,7 +201,7 @@ may need instruments or experiments beyond a functional run.
 [Selection and coverage](cli.md#test-sets-and-coverage) explains how to combine suites and
 restrict ingresses. [Writing a profile](writing-profiles.md) explains how to declare expected
 behavior without weakening it to obtain a pass. For maintainers, the
-[broader validation assignments](../profiles/llm-d/README.md#for-maintainers) explain how
+[broader validation assignments](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/README.md#for-maintainers) explain how
 shared configurations receive full-library checks alongside focused guide validation.
 
 ## Publish a run
@@ -216,7 +216,7 @@ archive layout and pulling results back.
 ## Run unattended
 
 Use [the job workflow](running.md#run-unattended) for CI and notifications, or
-[cluster jobs](../deploy/README.md) for the runner deployment.
+[cluster jobs](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md) for the runner deployment.
 
 ## Rules for every live run
 

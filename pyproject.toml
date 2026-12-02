@@ -56,7 +56,8 @@ ibm-cos = ["ibm-cos-sdk>=2.16.2"]
 # Keep Ruff in sync with the version pinned in .pre-commit-config.yaml. pytest-xdist runs
 # llmdv's own offline tests in parallel (`pytest tests -n auto`); it is only for developers, and
 # `llmdv verify` blocks it, so live verification stays serial wherever it is installed.
-dev = ["ruff==0.16.9", "pre-commit>=4.1", "pytest-xdist>=3.6"]
+# mkdocs-material builds docs/ into the GitHub Pages site (mkdocs.yml); `mkdocs serve` previews it.
+dev = ["ruff==0.16.9", "pre-commit>=4.1", "pytest-xdist>=3.6", "mkdocs-material>=9.5"]
 
 [project.urls]
 Homepage = "https://llm-d.ai"

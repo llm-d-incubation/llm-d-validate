@@ -8,8 +8,8 @@
 | --- | --- |
 | Install from PyPI or use a released image | [Installation choices](getting-started.md#install) |
 | Run my first check | [Getting started](getting-started.md) |
-| Find a profile for my deployment | [Choose a profile](../profiles/README.md) |
-| Understand a guide's checks and their purpose | [Guide catalog](../profiles/llm-d/README.md) |
+| Find a profile for my deployment | [Choose a profile](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/README.md) |
+| Understand a guide's checks and their purpose | [Guide catalog](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/README.md) |
 | Choose which tests or ingresses run | [Selection and coverage](cli.md#test-sets-and-coverage) |
 | Grow coverage toward production | [Widen coverage](getting-started.md#widen-coverage) |
 
@@ -37,6 +37,6 @@
 
 ## References
 
-[Commands and exit codes](cli.md) · [Profile fields](../profiles/REFERENCE.md) ·
-[Cluster runner setup](../deploy/README.md) · [Contributor process](../CONTRIBUTING.md) ·
-[Documentation maintenance](maintaining-docs.md) · [Agent checklists](../.agents/skills/README.md)
+[Commands and exit codes](cli.md) · [Profile fields](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md) ·
+[Cluster runner setup](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md) · [Contributor process](https://github.com/llm-d-incubation/llm-d-validate/blob/main/CONTRIBUTING.md) ·
+[Documentation maintenance](maintaining-docs.md) · [Agent checklists](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/skills/README.md)

@@ -108,7 +108,7 @@ Responses and Messages. It excludes exhaustive contract checks, tools, reasoning
 behavior, cache, long context and fleet checks. Undeclared APIs skip, and preflight still runs.
 It is available even when the profile has no sets and cannot be redefined.
 
-Define custom sets with [the profile schema](../profiles/REFERENCE.md#test_sets). Empty set
+Define custom sets with [the profile schema](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#test_sets). Empty set
 lists and reserved names are invalid. Unknown requested sets, unmatched patterns in a chosen
 set, no sets for `--all-test-sets`, and filters leaving zero cases exit 2 before preflight.
 Unchosen patterns are not matched against the inventory. Planning warns when a default omits
@@ -144,9 +144,9 @@ llmdv verify --profile "$P" --full-suite --client claude-code -k test_sessions
 `--full-suite` makes these cases available even when the profile's default omits real clients;
 the client and keyword filters select the requested checks. These run the client binary
 through a local recording relay. The profile must declare a pinned
-binary under [`clients`](../profiles/REFERENCE.md#clients) and an ingress must declare
+binary under [`clients`](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#clients) and an ingress must declare
 `messages`; sessions also need `capabilities.client_sessions`. The runner image ships a pinned
-binary ([deploy/README.md](../deploy/README.md)).
+binary ([deploy/README.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md)).
 
 > **The sessions execute model-generated code.** Writes are confined to a project directory, but
 > reads and executed code are not. Run them in a disposable pod or container.
@@ -337,17 +337,17 @@ llmdv analyze "$RUN" --notes notes.json     # embed an analysis written elsewher
 first failing check, the profile, and every test with its evidence and a replay `curl`. It shows
 only what `llmdv` recorded, labels notes as not recorded by `llmdv`, and refuses to write if its data
 holds a credential. For an agent-written analysis, use the
-[`reporting-a-run`](../.agents/skills/reporting-a-run/SKILL.md) skill.
+[`reporting-a-run`](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/skills/reporting-a-run/SKILL.md) skill.
 
 ## Elsewhere
 
 - **Comparing runs:** [compare.md](compare.md).
 - **Running unattended:** `llmdv job` in [getting-started.md](getting-started.md#run-unattended);
-  the cluster job in [deploy/README.md](../deploy/README.md).
-- **Profiles:** [profiles/README.md](../profiles/README.md) and
-  [profiles/REFERENCE.md](../profiles/REFERENCE.md).
+  the cluster job in [deploy/README.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md).
+- **Profiles:** [profiles/README.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/README.md) and
+  [profiles/REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md).
 - **Extending `llmdv`:** a new surface, case or client is additive, and a new gateway, router or
   engine product needs no code
   ([architecture.md](architecture.md#extending-llmdv)).
 - **Test suites:** [test-suites.md](test-suites.md): what each suite checks and how to run one.
-- **`llmdv`'s own tests:** no cluster needed; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+- **`llmdv`'s own tests:** no cluster needed; see [CONTRIBUTING.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/CONTRIBUTING.md).

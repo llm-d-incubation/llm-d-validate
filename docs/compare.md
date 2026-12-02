@@ -97,7 +97,7 @@ printed, except the *Existing passing* count.
 
 ## Coverage changes
 
-A run under [test sets](../profiles/REFERENCE.md#test_sets) holds only its chosen cases; the
+A run under [test sets](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#test_sets) holds only its chosen cases; the
 rest are excluded, not skipped. Coverage changes which cases run, never what they assert, so
 subset and full-suite runs can share a comparison window. `outcome.json` records `coverage`:
 mode, resolved sets and patterns, filters, and collected cases excluded by the scope or filters.

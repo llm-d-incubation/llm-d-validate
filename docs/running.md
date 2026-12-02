@@ -2,7 +2,7 @@
 
 After your [first run](getting-started.md), use this guide to keep results in an archive, retrieve
 them, and run the same workflow in CI. [Selection rules](cli.md#test-sets-and-coverage),
-[comparison semantics](compare.md) and [cluster runner setup](../deploy/README.md) have their own
+[comparison semantics](compare.md) and [cluster runner setup](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md) have their own
 references.
 
 For commands that start a new verification run, set `$P` to the profile path and load its
@@ -48,7 +48,7 @@ set `AWS_ENDPOINT_URL_S3` (or `AWS_ENDPOINT_URL` when the first is unset).
 For IBM IAM authentication, install `python -m pip install 'llm-d-validate[ibm-cos]==0.1.4'`
 (or `python -m pip install -e '.[ibm-cos]'` for source development), set
 `LLMDV_S3_AUTH=ibm-iam`, and export `IBM_COS_ENDPOINT`, `IBM_COS_API_KEY` and
-`IBM_COS_SERVICE_INSTANCE_ID`. [IBM authentication details](../deploy/README.md#credentials)
+`IBM_COS_SERVICE_INSTANCE_ID`. [IBM authentication details](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md#credentials)
 cover token endpoints and alternatives.
 
 To store a run where others can pull and list it, add `--remote-output` with the bucket
@@ -101,7 +101,7 @@ changed their answer. Automatic baselines must have matching configuration ident
 
 `llmdv job` runs `llmdv verify` as a child process, records its outcome, publishes results and
 optionally notifies Slack, including when verification fails. That suits a Kubernetes CronJob or a CI step; the
-[`Containerfile`](../Containerfile) builds a runner image.
+[`Containerfile`](https://github.com/llm-d-incubation/llm-d-validate/blob/main/Containerfile) builds a runner image.
 
 ```sh
 llmdv job --profile /etc/llmdv/profile.yaml --remote-output "s3://$AWS_BUCKET/<prefix>" --full-suite -- -m contract
@@ -118,7 +118,7 @@ llmdv job --profile /etc/llmdv/profile.yaml --remote-output "s3://$AWS_BUCKET/<p
 
 When the fleet is reachable only from inside its cluster, `llmdv job` runs there as a CronJob,
 and `deploy/trigger.sh` starts a one-off run from it. The image, the overlay, the Secret, every
-`trigger.sh` option and where results land are in [deploy/README.md](../deploy/README.md). A
+`trigger.sh` option and where results land are in [deploy/README.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/deploy/README.md). A
 cluster job publishes to the cluster's own `LLMDV_RESULTS_URI`, which may be a different bucket
 or prefix from your other runs.
 

@@ -3,7 +3,7 @@
 A profile tells `llmdv` what your stack is and how a correct one behaves: the model it serves, each
 layer you can reach (an *ingress*), the APIs each layer exposes, and what each should answer.
 `llmdv` reads it, decides which cases apply, and checks the stack against it. This page walks
-through writing one; every field is in [REFERENCE.md](../profiles/REFERENCE.md).
+through writing one; every field is in [REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md).
 
 ## The steps
 
@@ -26,8 +26,8 @@ through writing one; every field is in [REFERENCE.md](../profiles/REFERENCE.md).
 
 ## Start from the closest example
 
-[Choose a profile](../profiles/README.md#your-own-stack) lists the examples by deployment shape,
-including [measured profiles](../profiles/examples/custom-llm-d/README.md). Copy the minimal starter
+[Choose a profile](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/README.md#your-own-stack) lists the examples by deployment shape,
+including [measured profiles](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/examples/custom-llm-d/README.md). Copy the minimal starter
 for a first profile, or reuse a matching profile through `extends`:
 
 ```sh
@@ -69,11 +69,11 @@ extends: [../parts/base.yaml, ../parts/engines/vllm.yaml, ../parts/models/<model
 ```
 
 Mappings merge, lists and other values replace, `null` clears a value, and ingresses are keyed by
-`id`, so they merge like mappings; [REFERENCE.md](../profiles/REFERENCE.md#extends) has the rules. A `name` is
+`id`, so they merge like mappings; [REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#extends) has the rules. A `name` is
 not inherited: a file that sets none is named after itself. `llmdv profile show` and
 `llmdv profile validate` check the composed result. A run archives standalone declarations
 in `profile.used.yaml`; when a model ID came from an environment variable, it pins the resolved
-IDs for replay. See [archive semantics](../profiles/REFERENCE.md#extends). Keep the source files
+IDs for replay. See [archive semantics](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#extends). Keep the source files
 for editing and use `profile explain` to inspect where each setting came from.
 
 ## Inspect before running
@@ -160,7 +160,7 @@ cases within the chosen test sets or full suite; it does not expand the scope.
 ## Choose how much to run
 
 Keep expected behavior and coverage separate. To run less, choose a smaller test set instead of
-removing a promised capability. Define sets using [the schema](../profiles/REFERENCE.md#test_sets)
+removing a promised capability. Define sets using [the schema](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#test_sets)
 and select them using [the CLI rules](cli.md#test-sets-and-coverage). Preview with `plan` before
 sending requests. Guide defaults are focused starting points; use
 [the coverage progression](getting-started.md#widen-coverage) to expand them for your APIs,
@@ -237,8 +237,8 @@ narrowing a run and what a run writes.
 
 ## Further reading
 
-- [REFERENCE.md](../profiles/REFERENCE.md): every field, its type, default and meaning, and the
+- [REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md): every field, its type, default and meaning, and the
   `fleet` rules.
-- [profiles/llm-d/README.md](../profiles/llm-d/README.md): the llm-d guide profiles in detail.
+- [profiles/llm-d/README.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/README.md): the llm-d guide profiles in detail.
 - [Profile evidence and provenance](profile-provenance.md): probes, baselines and shared configurations.
 - [Writing tests](writing-tests.md): adding a case or a suite.

@@ -277,9 +277,9 @@ Config reads, Prometheus bounds, forbidden log lines.
 </details>
 
 Keys without a prefix live under `capabilities`, at the top level or per ingress; see
-[profiles/REFERENCE.md](../profiles/REFERENCE.md#capabilities). Surfaces, transport, logs and
+[profiles/REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#capabilities). Surfaces, transport, logs and
 error declarations are per ingress, and an ingress can override model and capability
-declarations ([#ingresses](../profiles/REFERENCE.md#ingresses)). An undeclared key skips its case
+declarations ([#ingresses](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#ingresses)). An undeclared key skips its case
 as `undeclared` without sending a request.
 
 ## Gaps
@@ -308,7 +308,7 @@ by default they turn reasoning off with the declared quiet effort (else `none`),
 string can only meet the answer; they do not establish reasoning-channel isolation.
 
 Why some of these checks exist, and the measured behaviours behind them, are in
-[.agents/GROUND-TRUTH.md](../.agents/GROUND-TRUTH.md#why-some-checks-exist).
+[.agents/GROUND-TRUTH.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/GROUND-TRUTH.md#why-some-checks-exist).
 
 ## See the cases
 
@@ -317,4 +317,4 @@ Why some of these checks exist, and the measured behaviours behind them, are in
 - Every case `llmdv verify` would run, with per-suite counts and each skip's class:
   `llmdv plan --profile <profile> [-m <suite>]`. See
   [Selecting what runs](cli.md#selecting-what-runs).
-- Every profile key: [profiles/REFERENCE.md](../profiles/REFERENCE.md).
+- Every profile key: [profiles/REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md).

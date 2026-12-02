@@ -2,7 +2,7 @@
 
 Use this guide when a profile needs measured baselines, several configurations, or preparation
 for public use. [Writing a profile](writing-profiles.md) covers the basic workflow and intended
-behavior; [the profile reference](../profiles/REFERENCE.md) owns field semantics.
+behavior; [the profile reference](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md) owns field semantics.
 
 ## Measure deployment facts
 
@@ -25,7 +25,7 @@ of proving whether a route exists. A promised route returning 404 remains a find
 For LiteLLM, check model aliases, `GET /v1/model/info`, health routing and rate limiting at the
 gateway. For a directly reached llm-d router, confirm its authentication and model ID rather
 than copying the gateway's. Router builds differ in whether malformed bodies produce JSON or
-plain text; consult [measured ground truth](../.agents/GROUND-TRUTH.md) before declaring an
+plain text; consult [measured ground truth](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/GROUND-TRUTH.md) before declaring an
 accepted envelope deviation.
 
 Review fleet policy with the deployment owner. `dedicated` (the default) permits disruptive
@@ -174,14 +174,14 @@ Do not mix evidence from different configurations or seed from an unexplained fa
 
 </details>
 
-**Render.** The render cases run only on the `*_render` surfaces an ingress declares: `render.stability` and `render.unknown_model` on each, `render.synthetic_prefix` only with `prefix_stability`, and a render pin only under a declared render surface. `contract` checks surfaces both ways, so declare a render surface only where the stack is meant to serve it; otherwise leave it out with a comment saying so, and those cases skip as `undeclared`. The cache keys that depend on rendering (`render_equivalent`, `stripped_system_prefix`, `equivalent_settings`, `canonical_tool_keys`) are in [REFERENCE.md](../profiles/REFERENCE.md#cache_reuse).
+**Render.** The render cases run only on the `*_render` surfaces an ingress declares: `render.stability` and `render.unknown_model` on each, `render.synthetic_prefix` only with `prefix_stability`, and a render pin only under a declared render surface. `contract` checks surfaces both ways, so declare a render surface only where the stack is meant to serve it; otherwise leave it out with a comment saying so, and those cases skip as `undeclared`. The cache keys that depend on rendering (`render_equivalent`, `stripped_system_prefix`, `equivalent_settings`, `canonical_tool_keys`) are in [REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#cache_reuse).
 
 ## More than one configuration: parts and combinations
 
 When one stack needs several profiles, write each fact once in a **part** and list parts in a
 **combination**, the file you run. Worked examples:
-[`profiles/llm-d/`](../profiles/llm-d/README.md) and
-[`profiles/examples/custom-llm-d/`](../profiles/examples/custom-llm-d/).
+[`profiles/llm-d/`](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/README.md) and
+[`profiles/examples/custom-llm-d/`](https://github.com/llm-d-incubation/llm-d-validate/tree/main/profiles/examples/custom-llm-d/).
 
 - A part holds one kind of fact (what the APIs promise, a layer, an engine, a model configuration). It is not a profile, and it never extends anything: a file reached by two routes is an error.
 - Anything inside a `parts/` folder is a building block; every other file is a profile you can run. What only one group of profiles shares goes in that group's own `parts/common.yaml` (`profiles/llm-d/<guide>/parts/common.yaml`), so the group's name appears once, as its folder.
@@ -194,7 +194,7 @@ When one stack needs several profiles, write each fact once in a **part** and li
 ### Profiles for an llm-d guide
 
 To find which guides and workflows need this after llm-d moves, use
-[tracking-llm-d-guide-drift](../.agents/skills/tracking-llm-d-guide-drift/SKILL.md).
+[tracking-llm-d-guide-drift](https://github.com/llm-d-incubation/llm-d-validate/blob/main/.agents/skills/tracking-llm-d-guide-drift/SKILL.md).
 
 Decide which configurations get a profile from the guide itself, and read all of its sources,
 checking each against the others:
@@ -216,9 +216,9 @@ path" or any other term for it.
 
 1. List the guide's nightly workflows in llm-d and the deploy scripts they call. For each workflow read its accelerator, engine, provider and gateway class.
 2. Render the overlay that workflow applies, locally (`kubectl kustomize <path>`, never against a cluster). A workflow that sets no provider applies the accelerator and engine folder's own kustomization. Read the model, context window, parsers, engine build and flags, for each role (prefill and decode can differ). Check what you read against `guide.yaml` and the README.
-3. Group deployment configurations that look the same to a client. Each group is one combination; its header names its workflows, and the directory's README maps every workflow to its profile with the exact `--identity` flags that distinguish configurations sharing a profile, lists what no workflow runs, and records under "Where llm-d's own sources disagree" every disagreement between the guide's sources. Write the README for someone validating a deployment: it opens with "What it tests", "Pick your profile" (model/configuration, overlays, linked profile), "Run it", the generated "What `llmdv verify` selects" and "Not covered", and keeps the workflow table, the identity derivation and the disagreements between llm-d's sources in collapsed `<details>` blocks under "For maintainers". Keep automation provenance in those maintainer sections, and keep each workflow name in backticks: the drift skill's report matches them. [`tiered-prefix-cache/README.md`](../profiles/llm-d/tiered-prefix-cache/README.md) is the model.
-4. Give the guide's `parts/common.yaml` a `test_sets.default` of the cases the guide's claims touch, keeping `contract.*` (see [REFERENCE.md](../profiles/REFERENCE.md#test_sets)), and check every glob with `llmdv plan --profile <combination>`. The [coverage rule](#coverage-and-known-failures) still holds for the configuration: assign a full-suite validation run to each configuration, recorded in `profiles/llm-d/README.md` under "Broader validation assignments", and separately cover each distinct engine build.
-5. A layer the kinds cannot order (a routing sidecar between the router and the engines, two routers in series, a coordinator in front of the router) is placed with `fronts`; see [Declared layer edges](../profiles/REFERENCE.md#declared-layer-edges). An ingress may front only ingresses at its own position or deeper.
+3. Group deployment configurations that look the same to a client. Each group is one combination; its header names its workflows, and the directory's README maps every workflow to its profile with the exact `--identity` flags that distinguish configurations sharing a profile, lists what no workflow runs, and records under "Where llm-d's own sources disagree" every disagreement between the guide's sources. Write the README for someone validating a deployment: it opens with "What it tests", "Pick your profile" (model/configuration, overlays, linked profile), "Run it", the generated "What `llmdv verify` selects" and "Not covered", and keeps the workflow table, the identity derivation and the disagreements between llm-d's sources in collapsed `<details>` blocks under "For maintainers". Keep automation provenance in those maintainer sections, and keep each workflow name in backticks: the drift skill's report matches them. [`tiered-prefix-cache/README.md`](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/tiered-prefix-cache/README.md) is the model.
+4. Give the guide's `parts/common.yaml` a `test_sets.default` of the cases the guide's claims touch, keeping `contract.*` (see [REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#test_sets)), and check every glob with `llmdv plan --profile <combination>`. The [coverage rule](#coverage-and-known-failures) still holds for the configuration: assign a full-suite validation run to each configuration, recorded in `profiles/llm-d/README.md` under "Broader validation assignments", and separately cover each distinct engine build.
+5. A layer the kinds cannot order (a routing sidecar between the router and the engines, two routers in series, a coordinator in front of the router) is placed with `fronts`; see [Declared layer edges](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#declared-layer-edges). An ingress may front only ingresses at its own position or deeper.
 
 #### How profiles/llm-d is built
 
@@ -264,7 +264,7 @@ part.
 
 | Tag | Means |
 | --- | --- |
-| `FROM values: <path>` | read from the guide's shipped configuration at the revision recorded in [guide coverage](../profiles/llm-d/README.md#for-maintainers), overlays rendered with `kubectl kustomize` |
+| `FROM values: <path>` | read from the guide's shipped configuration at the revision recorded in [guide coverage](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/llm-d/README.md#for-maintainers), overlays rendered with `kubectl kustomize` |
 | `FROM docs: <path>` | read from the llm-d documentation at that commit, or from this repository's profile reference |
 | `INTENT` | how a correct stack behaves, as the API itself defines it |
 | `DERIVED` | computed from the model's own config, not stated by the guide (a default context window) |
@@ -303,7 +303,7 @@ The full list of what each header, body field and marker reveals is the evidence
 `src/llmdv/ingress/signals.py`; a row marked `backend` (including `x-litellm-model-id` and
 `x-litellm-deployment`) may name a pod, host or Service and is never quoted. A product that
 names its build in a header the table does not know is declared per ingress with
-`version_headers` ([REFERENCE.md](../profiles/REFERENCE.md#ingresses)).
+`version_headers` ([REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#ingresses)).
 
 ## Coverage and known failures
 
@@ -331,7 +331,7 @@ A profile without `test_sets.default` requires an explicit coverage choice.
 A failing case stays. Never edit the profile to remove a failure or pre-excuse one.
 
 A failure the team has filed and traced to a fix that has not reached the fleet goes in
-`known_failures` ([REFERENCE.md](../profiles/REFERENCE.md#known_failures)), which names the
+`known_failures` ([REFERENCE.md](https://github.com/llm-d-incubation/llm-d-validate/blob/main/profiles/REFERENCE.md#known_failures)), which names the
 check, the issue and the build the fix ships in. The case still fails and the run still exits
 `1`; the label only tells the reader it is known. An entry takes `check`, `cases`, `issue`,
 `fix` (e.g. `"upstream issue: <ref> (state) | fix PR: <ref>"`), optionally `ingress` (one id or
