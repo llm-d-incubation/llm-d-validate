@@ -33,6 +33,9 @@ _UNSTABLE = (f"draw{n}" for n in itertools.count())
 _TWO_ANSWERS = itertools.cycle((" Paris", " Lutetia"))
 # The proof prompt reasons this many pieces before it answers, in the `reasoning` field.
 PROOF_THOUGHT = 200
+# Reasoning before the unicode repeat: as long as a vLLM build measured on it, and longer
+# than any budget the case asks with.
+UNICODE_THOUGHTS = {"unicode_deliberates": 418, "unicode_outthinks_budget": 2048}
 
 
 def _text(content: Any, defect: str | None) -> str:
@@ -176,6 +179,8 @@ def _thought(asked: str, body: dict, defect: str | None) -> list[str]:
         return [f" {ESSAY[i % len(ESSAY)]}" for i in range(length)]
     if "infinitely many primes" in asked:
         return [f" {ESSAY[i % len(ESSAY)]}" for i in range(PROOF_THOUGHT)]
+    if defect in UNICODE_THOUGHTS and "Repeat exactly" in asked:
+        return [f" {ESSAY[i % len(ESSAY)]}" for i in range(UNICODE_THOUGHTS[defect])]
     if "17 times 23" in asked and "include_reasoning" in body:
         words = "17 times 20 is 340, 17 times 3 is 51, and 340 plus 51 is 391.".split()
         return [f"{' ' if i else ''}{w}" for i, w in enumerate(words)]
