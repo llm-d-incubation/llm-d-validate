@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from ...assertions import fail
+from ...assertions import assert_has_answer, fail
 from ...evidence import journal
 from ..conftest import budget_for, check_basic_completion, check_completion
 from ..openai_contract import assemble_stream, require_contract, stream_frames
@@ -59,18 +59,25 @@ def test_chat_content_parts(client, surface, model, ingress):
 @pytest.mark.case_id("openai_chat.unicode_round_trip")
 @pytest.mark.parametrize("stream", [False, True], ids=["json", "sse"])
 def test_chat_unicode_round_trip(client, surface, model, ingress, stream):
-    """CJK, Arabic, an emoji and a combining mark come back intact, with no U+FFFD."""
+    """CJK, Arabic, an emoji and a combining mark come back intact, with no U+FFFD.
+
+    The combining mark invites a reasoning model to deliberate, and how long it does moves
+    between engine builds, so the case asks with room to finish. A budget still spent before
+    the answer fails as budget exhaustion, never as corrupted text.
+    """
     require_contract(ingress, surface)
     prompt = f"Repeat exactly, nothing else: {UNICODE}"
+    budget = budget_for(model, floor=256)
     if stream:
-        body = surface.stream_body(model.public_id, budget_for(model), True, prompt=prompt)
+        body = surface.stream_body(model.public_id, budget, True, prompt=prompt)
         completion = assemble_stream(surface, stream_frames(client, surface, body, ingress))
         check_completion(completion, surface, model)
     else:
-        body = surface.minimal_body(model.public_id, budget_for(model), prompt)
+        body = surface.minimal_body(model.public_id, budget, prompt)
         completion = check_basic_completion(
             client.post(surface.path, json_body=body), surface, model, ingress
         )
+    assert_has_answer(completion, budget)
     text = completion.text
     intact = "\u6f22\u5b57" in text and "\U0001f680" in text and "\ufffd" not in text
     if not intact:

@@ -483,6 +483,36 @@ def test_message_shape_defects_fail(tmp_path, defect, failing):
     assert code == 1
 
 
+UNICODE_ROUND_TRIP = "test_chat_unicode_round_trip"
+
+
+def test_unicode_round_trip_leaves_room_for_reasoning(tmp_path):
+    """A reasoning model that deliberates over the combining mark still gets to answer."""
+    code, results = run_contract(
+        tmp_path,
+        UNICODE_ROUND_TRIP,
+        {"openai_contract": True},
+        openai_contract_defect="unicode_deliberates",
+    )
+    assert len(results) == 2 and set(results.values()) == {"pass"}, results
+    assert code == 0
+
+
+def test_unicode_round_trip_reports_an_exhausted_budget_as_budget(tmp_path):
+    """Reasoning that outlasts the budget fails as budget exhaustion, not as corrupted text."""
+    code, records = contract_records(
+        tmp_path,
+        UNICODE_ROUND_TRIP,
+        {"openai_contract": True},
+        openai_contract_defect="unicode_outthinks_budget",
+    )
+    assert len(records) == 2 and {r["outcome"] for r in records} == {"fail"}, records
+    for record in records:
+        assert "output budget exhausted before an answer" in record["reason"], record
+        assert "unicode_round_trip" not in _checks(record), record
+    assert code == 1
+
+
 ENGINE = (
     "test_chat_continue_final_message or test_chat_continuous_usage"
     " or test_chat_constrained_choice or test_chat_tokens_as_ids or test_chat_prompt_logprobs"
