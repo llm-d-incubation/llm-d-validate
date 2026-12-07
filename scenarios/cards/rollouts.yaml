@@ -1,0 +1,69 @@
+family: RO
+name: Rollouts
+about: A change reaches the engines and routers without losing requests, never drops below the serving floor, and can be undone.
+
+cards:
+  - id: RO-01
+    title: Drained engine roll
+    layer: fault
+    tier: disruptive
+    requires: [disaggregated-set]
+    question: Does a DisaggregatedSet revision change under load replace every engine without losing a request?
+    load: {shape: agentic-sessions, minutes: until-done}
+    steps:
+      - start the load, apply a revision that changes only a pod annotation, keep the load until every pod is replaced and 3 minutes after
+      - drop the node page cache before each new engine starts
+    passes_when:
+      - no request fails
+      - every engine pod is replaced
+      - ready prefill and decode engines never fall below the target's floor
+    restore: the starting revision, with the same rule
+    runner: scenario
+    minutes: 90
+
+  - id: RO-02
+    title: Revisions do not mix during a roll
+    layer: scenario
+    tier: disruptive
+    requires: [disaggregated-set, pd]
+    question: While two revisions serve, are a request's prefill and decode always from one revision?
+    during: RO-01
+    load: null
+    steps:
+      - read prefill and decode of every request from the decision record
+    passes_when:
+      - no request pairs engines of different revisions
+    runner: scenario
+    minutes: 0
+
+  - id: RO-03
+    title: Router generation switch
+    layer: fault
+    tier: disruptive
+    requires: [router]
+    question: Can the EPP Services move between router generations under load, both ways?
+    load: {shape: agentic-sessions, sessions: 24}
+    steps:
+      - at 120 s point the router Service at a second router Deployment; at 300 s point it back
+    passes_when:
+      - no request fails across either switch
+      - after each switch, the serving router's prefix hit rate is within 5 points of its value before the switch within 2 minutes
+    runner: scenario
+    minutes: 20
+
+  - id: RO-04
+    title: A group drains and returns
+    layer: fault
+    tier: disruptive
+    requires: [router]
+    question: When one engine group is drained out of service, do its requests finish and does it come back clean?
+    load: {shape: agentic-sessions, minutes: 12}
+    steps:
+      - at 120 s drain one group with the target's drain mechanism; at 480 s return it
+    passes_when:
+      - no request fails
+      - the router sends the group no new request from the drain until its return
+      - after it returns, the group serves at least half an even share within 3 minutes
+    restore: the group's replicas
+    runner: scenario
+    minutes: 15

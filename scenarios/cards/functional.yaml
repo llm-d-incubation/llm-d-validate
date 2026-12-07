@@ -1,0 +1,109 @@
+family: FN
+name: Functional
+about: Each API surface answers correctly, one request at a time, at every entry point, and the routing layers do not change what a client gets.
+
+cards:
+  - id: FN-01
+    title: API contract through the router
+    layer: functional
+    tier: traffic
+    requires: [router]
+    question: Does the router's entry point meet the model's API contract?
+    load: null
+    steps:
+      - run `llmdv verify` with the target's profile against the router entry point
+      - compare with the baseline's run of the same profile
+    passes_when:
+      - no request gets a 5xx
+      - no case fails that passed on the baseline's run
+    runner: llmdv
+    minutes: 20
+
+  - id: FN-02
+    title: API contract through the gateway and the hub
+    layer: functional
+    tier: traffic
+    requires: []
+    question: Does every outer entry point (gateway, hub) meet the same contract as the router?
+    load: null
+    steps:
+      - run FN-01's profile against each outer entry point the target names
+    passes_when:
+      - each entry point fails exactly the cases the router entry point fails
+    runner: llmdv
+    minutes: 20
+
+  - id: FN-03
+    title: Routing layers are transparent
+    layer: functional
+    tier: traffic
+    requires: [router]
+    question: Does a request answered through the router match the same request sent straight to an engine?
+    load: null
+    steps:
+      - send 36 request shapes (tools, reasoning, structured output, images where served, streaming) twice through the router and twice straight to one engine
+    passes_when:
+      - every shape returns one HTTP status and one prompt token count in all four responses
+    runner: scenario
+    minutes: 5
+
+  - id: FN-04
+    title: Tokenizer pool parity
+    layer: functional
+    tier: traffic
+    requires: [tokenizer-pool]
+    question: Does the tokenizer pool render and tokenize every shape exactly as the engine does, also under concurrency?
+    load: null
+    steps:
+      - send the parity shapes to the pool and to the engine, once in sequence and once 32 at a time
+    passes_when:
+      - token ids are identical for every shape in both passes
+    runner: scenario
+    minutes: 5
+
+  - id: FN-07
+    title: Cancelled requests release their slot
+    layer: functional
+    tier: traffic
+    requires: [router]
+    question: When a client disconnects mid-stream, do the engine and the router let go of the request?
+    why: Inflight load that stays counted after a disconnect steers the router away from idle engines.
+    load: null
+    steps:
+      - start 20 streamed requests with 4,000-token answers, disconnect each after its 50th token
+      - read the engines' running requests and the router's in-flight count for 30 s
+    passes_when:
+      - the engines' running requests return to their idle value within 10 s
+      - the router's in-flight count for each engine returns to its idle value within 10 s
+    runner: scenario
+    minutes: 2
+
+  - id: FN-08
+    title: Output cap holds
+    layer: functional
+    tier: traffic
+    requires: [output-cap]
+    question: Does a request that asks for more than the cap get the behaviour the target declares?
+    load: null
+    steps:
+      - send one request with max_tokens above the cap and one with no max_tokens
+    passes_when:
+      - each is clamped to the cap or refused with a 4xx, as the target file declares
+    runner: scenario
+    minutes: 1
+
+  - id: FN-09
+    title: Gateway headers reach the stack
+    layer: functional
+    tier: traffic
+    requires: [gateway]
+    question: Do the headers the gateway adds or forwards (billing, tenant, objective) reach the router as the target declares?
+    why: A header the gateway adds can be rejected by the layer behind it, which fails every request of that kind.
+    load: null
+    steps:
+      - send requests through the gateway on every surface, with and without each header the target declares
+      - read what the router received from its log and flow-control metrics
+    passes_when:
+      - each declared header arrives at the router unchanged, and each request is answered as without it
+    runner: scenario
+    minutes: 5

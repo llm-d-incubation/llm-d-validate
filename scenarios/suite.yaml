@@ -1,0 +1,65 @@
+# The vocabulary every card uses, and the named selections a run picks from.
+
+layers:
+  smoke: is the stack up and wired end to end; minutes, run before anything else
+  functional: does every API surface answer correctly, one request at a time
+  scenario: does the system behave as designed under a specific traffic pattern
+  fault: what does a failure cost, and does the system recover without help
+  performance: how fast, how much, and has it moved against the baseline
+  soak: does it stay healthy over hours
+
+tiers:
+  read: reads cluster state and metrics, sends no requests
+  traffic: sends requests, changes nothing in the deployment
+  disruptive: changes the deployment (kills, scales, rolls, cuts links) and restores it at the end
+
+# What a target can have. The runner discovers each one from the cluster and fails the run when the
+# target file declares one it cannot find. A card that requires a capability the target lacks is
+# SKIP, never FAIL.
+capabilities:
+  router: an llm-d router (EPP) in front of the engines
+  multi-router: more than one router replica serves at once
+  pd: prefill and decode run on separate engines
+  flow-control: the router queues requests by priority band and fairness id
+  hub: a multi-cluster hub routes across spoke deployments
+  mtls: spokes take hub traffic over mutual TLS
+  kv-events: the router keeps a prefix index from engine KV events
+  cpu-tier: engines offload KV cache to a CPU tier
+  tokenizer-pool: the router renders and tokenizes on a separate pool
+  coordinator: a coordinator service sits between the routers
+  disaggregated-set: engines are managed by a DisaggregatedSet with revisions
+  gateway: an API gateway in front of the router
+  output-cap: the engines cap generated tokens per request
+  prometheus: a Prometheus the runner can query for the target's series
+  alerting: alert rules for the target evaluate on that Prometheus
+  spec-decode: the engines run speculative decoding (MTP or a draft model)
+
+# The families, in the order the catalog and a run take them: cheap and foundational first.
+families: [SM, FN, RT, FC, KV, MC, RS, RO, PF, SK, OB, AG]
+
+# Named selections. A run takes one suite, or explicit ids with --only.
+suites:
+  smoke:
+    description: the stack is up and wired; gate for every other suite
+    layers: [smoke]
+  pr:
+    description: what a change to the serving stack must pass before merge
+    layers: [smoke, functional, scenario]
+    tiers: [read, traffic]
+  nightly:
+    description: everything that does not disrupt, plus a 4-hour soak
+    layers: [smoke, functional, scenario, performance, soak]
+    tiers: [read, traffic]
+  production-ready:
+    description: >-
+      what a deployment, a new model or a new build must pass before it serves production; the
+      cards a target lacks the capability for are SKIP
+    ids: [SM-01, SM-02, SM-03, SM-05, SM-06, FN-01, FN-02, FN-03, FN-04, FN-07, FN-08, FN-09,
+          RT-01, RT-04, RT-05, FC-01, FC-02, FC-04, KV-01, KV-02, KV-03, KV-04,
+          MC-01, MC-02, MC-03, MC-04, MC-05, MC-06, MC-07, MC-08, MC-09,
+          RS-01, RS-02, RS-03, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RO-01, RO-02, RO-03, RO-04,
+          PF-01, PF-02, PF-06, PF-07, PF-08, SK-01, SK-02, OB-01, OB-02, OB-03, AG-01]
+  release:
+    description: everything
+    layers: [smoke, functional, scenario, fault, performance, soak]
+    tiers: [read, traffic, disruptive]

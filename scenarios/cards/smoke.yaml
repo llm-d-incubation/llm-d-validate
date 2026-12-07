@@ -1,0 +1,98 @@
+family: SM
+name: Smoke
+about: The stack is up, every engine is reachable through the router, and the signals the other tests read exist.
+
+cards:
+  - id: SM-01
+    title: Every surface answers
+    layer: smoke
+    tier: traffic
+    requires: []
+    question: Does each API surface the target serves answer one request?
+    load: null
+    steps:
+      - list the models on every entry point (gateway, hub, router) the target names
+      - send one chat completion, one streamed chat completion, one completion, one Responses and one Messages request per entry point
+    passes_when:
+      - every entry point lists the target's model
+      - every request returns 200 and ends with a finish reason; a stream ends with its done marker
+    runner: llmdv
+    minutes: 2
+
+  - id: SM-02
+    title: Every engine serves through the router
+    layer: smoke
+    tier: traffic
+    requires: [router]
+    question: Does the router reach every engine in its pool?
+    load: {shape: chat-short, rate: 4.0, minutes: 1}
+    steps:
+      - read the engine pods from the pool's selector
+      - send unique-prompt requests until every engine has completed one, at most 200
+    passes_when:
+      - every engine's completed-requests counter moves
+      - no request fails
+    runner: scenario
+    minutes: 2
+
+  - id: SM-03
+    title: Request id survives every hop
+    layer: smoke
+    tier: traffic
+    requires: []
+    question: Does the client's x-request-id reach every component unchanged?
+    why: A proxy that replaces client request ids leaves routing decisions that cannot be joined to client requests.
+    load: null
+    steps:
+      - send 5 requests with known x-request-id values through the outermost entry point
+      - search each hop's log (gateway, hub, proxy, router, engine) for the ids
+    passes_when:
+      - every id appears unchanged in every hop that logs request ids
+    runner: scenario
+    minutes: 2
+
+  - id: SM-04
+    title: Signals exist
+    layer: smoke
+    tier: read
+    requires: [prometheus]
+    question: Do the series that the dashboards, alerts and the suite read exist for this target?
+    load: null
+    steps:
+      - collect every PromQL expression from the target's dashboards and alert rules that select the target's model or namespace, and the series the suite's verdicts read
+      - query each one on the target's Prometheus
+    passes_when:
+      - every expression returns at least one series; the report lists any that do not
+    runner: scenario
+    minutes: 2
+
+  - id: SM-05
+    title: Builds recorded
+    layer: smoke
+    tier: read
+    requires: []
+    question: Which builds is this run testing, and are they the ones the target pins?
+    load: null
+    steps:
+      - read the image digest of every container in the target's namespaces
+      - compare with the digests the target file pins, if any
+    passes_when:
+      - every pinned digest matches the running one; unpinned digests are recorded with the run
+    runner: scenario
+    minutes: 1
+
+  - id: SM-06
+    title: Matches the reference shape
+    layer: smoke
+    tier: read
+    requires: []
+    question: Does the target's serving stack match the reference deployment, apart from the differences it declares?
+    why: A new deployment is usually copied from a reference one; a difference nobody declared is a gap nobody chose.
+    load: null
+    steps:
+      - discover the target and the reference the target file names (router plugins and flow control, engine flags, guards, alert rules, dashboards)
+      - compare the two, setting aside what the target file declares as intended differences
+    passes_when:
+      - every difference is declared in the target file, with its reason
+    runner: scenario
+    minutes: 3

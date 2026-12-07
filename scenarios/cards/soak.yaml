@@ -1,0 +1,36 @@
+family: SK
+name: Soak
+about: Hours of production-shaped load leave every component as healthy as it started.
+
+cards:
+  - id: SK-01
+    title: Steady load for hours
+    layer: soak
+    tier: traffic
+    requires: []
+    question: Does the stack stay healthy over hours of load at 70% of its knee?
+    load: {shape: agentic-sessions, sessions: 0.7x knee, minutes: 240}
+    steps:
+      - sample every component's memory, restarts and error counts each minute
+    passes_when:
+      - no request fails and no pod restarts
+      - after the first hour, no router, proxy or tokenizer pod's memory grows more than 10%
+      - TTFT p50 and prefix hit rate in the last hour are within 10% and 2 points of the second hour
+    runner: scenario
+    minutes: 245
+
+  - id: SK-02
+    title: Runaway generations
+    layer: soak
+    tier: traffic
+    requires: [output-cap]
+    question: When some requests generate to the output cap, do the others stay unaffected?
+    why: Long runaway generations can fill the KV cache and stall every other request.
+    load: {shape: runaway-mix, minutes: 60}
+    steps: []
+    passes_when:
+      - every runaway request ends at the cap with finish reason length
+      - the other requests' TTFT p90 stays within 25% of the same load without runaways
+      - no engine's KV cache usage stays above 95% for more than 60 s
+    runner: scenario
+    minutes: 65

@@ -1,0 +1,79 @@
+family: RT
+name: Routing
+about: The router places each request where its prefix is cached, spreads what shares nothing, and gives way when an engine is loaded.
+
+cards:
+  - id: RT-01
+    title: Sessions stay with their cache
+    layer: scenario
+    tier: traffic
+    requires: [router]
+    question: Do the turns of one session land on the engine that served its previous turn?
+    load: {shape: agentic-sessions}
+    steps:
+      - read the engine that served each request from the router's decision record
+    passes_when:
+      - at least 95% of turns after a session's first land on the engine of its previous turn (the decode engine, with P/D)
+      - no request fails
+    runner: scenario
+    minutes: 8
+
+  - id: RT-02
+    title: Unrelated requests spread evenly
+    layer: scenario
+    tier: traffic
+    requires: [router]
+    question: With no shared prefixes, does the router spread requests evenly across engines?
+    load: {shape: chat-short, rate: 4.0}
+    steps: []
+    passes_when:
+      - every engine serves within 20% of an even share of the requests
+    runner: scenario
+    minutes: 6
+
+  - id: RT-03
+    title: Affinity gives way to load
+    layer: scenario
+    tier: traffic
+    requires: [router]
+    question: When one engine is loaded by traffic the router did not send, does the router move new sessions off it?
+    why: A load guard that trips too early breaks prefix affinity, and one that trips too late overloads an engine.
+    load: {shape: agentic-sessions, sessions: 24}
+    steps:
+      - at 60 s start a flood straight at one engine for 180 s
+    passes_when:
+      - during the flood, fewer than 10% of new sessions start on the flooded engine
+      - outside the flood, RT-01's rule holds
+      - the router's sessions see TTFT p90 within 50% of the same load without the flood
+    runner: scenario
+    minutes: 8
+
+  - id: RT-04
+    title: Prefill and decode pair up
+    layer: scenario
+    tier: traffic
+    requires: [router, pd]
+    question: Does every request go through one prefill engine and one decode engine, using all of both?
+    load: {shape: agentic-sessions}
+    steps: []
+    passes_when:
+      - every request has one prefill and one decode in its decision record
+      - every prefill engine and every decode engine serves at least half an even share
+      - the engines report no failed KV transfer
+    runner: scenario
+    minutes: 8
+
+  - id: RT-05
+    title: Routers agree with each other
+    layer: scenario
+    tier: traffic
+    requires: [router, multi-router]
+    question: When several routers serve at once, does a session keep its engine whichever router takes the turn?
+    load: {shape: agentic-sessions}
+    steps:
+      - send through the Service so turns spread across routers; record which router took each turn
+    passes_when:
+      - RT-01's rule holds for turns whose previous turn went through another router
+      - every serving router takes at least half an even share
+    runner: scenario
+    minutes: 8

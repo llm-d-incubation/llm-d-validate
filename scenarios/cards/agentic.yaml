@@ -1,0 +1,18 @@
+family: AG
+name: Agentic
+about: An agent gets real work done through the target.
+
+cards:
+  - id: AG-01
+    title: Agentic light suite
+    layer: functional
+    tier: traffic
+    requires: [gateway]
+    question: Does an agent still complete the tasks it completed before, through this target's gateway?
+    load: null
+    steps:
+      - run an agentic benchmark's short task set through the target's gateway
+    passes_when:
+      - no task that passed on its previous runs fails
+    runner: scenario
+    minutes: 60

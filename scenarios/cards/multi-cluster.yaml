@@ -1,0 +1,147 @@
+family: MC
+name: Multi-cluster hub
+about: The hub splits traffic across spokes, keeps sessions on one spoke, moves away from a spoke under pressure or lost, and passes priority and tenant through.
+
+cards:
+  - id: MC-01
+    title: The hub splits across spokes
+    layer: scenario
+    tier: traffic
+    requires: [hub]
+    question: Without pressure, does the hub spread sessions across spokes by their capacity?
+    load: {shape: agentic-sessions}
+    steps:
+      - read each spoke's ready endpoints from its router's metrics
+    passes_when:
+      - each spoke's share of sessions is within 15 points of its share of ready endpoints
+      - no request fails
+    runner: scenario
+    minutes: 8
+
+  - id: MC-02
+    title: Sessions stay on one spoke
+    layer: scenario
+    tier: traffic
+    requires: [hub]
+    question: Without pressure, do all turns of a session go to one spoke?
+    during: MC-01
+    load: null
+    steps: []
+    passes_when:
+      - at least 99% of sessions with two or more turns use one spoke for every turn
+    runner: scenario
+    minutes: 0
+
+  - id: MC-03
+    title: Spill away from pressure
+    layer: scenario
+    tier: traffic
+    requires: [hub]
+    question: When one spoke is flooded, does the hub send the hub's traffic to the other spokes?
+    why: Spilling is what keeps one cluster's overload from reaching the hub's clients.
+    load: {shape: agentic-sessions, minutes: 10, max_context: 16000}
+    steps:
+      - at 60 s start a flood straight at the first spoke's router (not through the hub) for 180 s
+    passes_when:
+      - no spill decision chooses the flooded spoke
+      - from 30 s into the flood to its end, fewer than 10% of the hub's requests go to the flooded spoke
+      - the hub's TTFT p90 over that window is within 50% of its TTFT p90 before the flood
+    invalid_when:
+      - the flooded spoke's router never queues a request during the flood
+    runner: scenario
+    minutes: 12
+
+  - id: MC-04
+    title: Traffic returns after pressure
+    layer: scenario
+    tier: traffic
+    requires: [hub]
+    question: After the flood ends, does the hub start new sessions on the recovered spoke again?
+    during: MC-03
+    load: null
+    steps: []
+    passes_when:
+      - sessions that start from 60 s after the flood's end split across spokes by MC-01's rule
+    invalid_when:
+      - fewer than 20 sessions start in that window
+    runner: scenario
+    minutes: 0
+
+  - id: MC-05
+    title: A spoke's router is lost
+    layer: fault
+    tier: disruptive
+    requires: [hub]
+    question: When a spoke's router stops, how fast does the hub stop sending to it, and what fails meanwhile?
+    load: {shape: agentic-sessions, minutes: 8}
+    steps:
+      - at 120 s scale the last spoke's router and proxy Deployments to 0; at 300 s scale them back
+    passes_when:
+      - the hub stops choosing the spoke within 30 s of the scale-down
+      - every request sent after that, until the spoke is back, succeeds
+      - the hub sends the spoke new sessions within 2 minutes of its router being ready again
+    restore: the spoke router and proxy replicas
+    runner: scenario
+    minutes: 11
+
+  - id: MC-06
+    title: A spoke's metrics go dark
+    layer: fault
+    tier: disruptive
+    requires: [hub]
+    question: When the hub cannot read a spoke's metrics, does it stop routing on stale numbers?
+    load: {shape: agentic-sessions, minutes: 8}
+    steps:
+      - at 120 s apply a NetworkPolicy that refuses the hub's namespace on the last spoke router's metrics port, for 180 s; the spoke keeps serving requests
+    passes_when:
+      - the hub stops choosing the spoke within 60 s of the cut, or keeps choosing it with no request failing; the report gives which and when
+      - no request fails
+    invalid_when:
+      - the suite's own sampler in the hub's namespace still reads that spoke's metrics during the cut
+    restore: the NetworkPolicy
+    runner: scenario
+    minutes: 11
+
+  - id: MC-07
+    title: Priority and tenant reach the spoke
+    layer: scenario
+    tier: traffic
+    requires: [hub, flow-control]
+    question: Does a request's objective and fairness id arrive at the spoke router's flow control?
+    load: null
+    steps:
+      - through the hub, for one minute, send one-turn sessions with one session slot per pair of InferenceObjective of the spokes and fairness id (two fairness ids)
+    passes_when:
+      - for every objective priority, the spokes' flow control counts at least as many new requests as were sent with it
+      - the spokes' flow control counts requests under both fairness ids
+    runner: scenario
+    minutes: 3
+
+  - id: MC-08
+    title: Hub restart keeps sessions
+    layer: fault
+    tier: disruptive
+    requires: [hub]
+    question: Does a rolling restart of the hub's router under load lose requests or move sessions?
+    load: {shape: agentic-sessions, minutes: 8}
+    steps:
+      - at 150 s roll the hub's router Deployment
+    passes_when:
+      - no request fails
+      - at least 95% of sessions with turns before and after the restart keep their spoke
+    runner: scenario
+    minutes: 11
+
+  - id: MC-09
+    title: Spokes refuse strangers
+    layer: smoke
+    tier: read
+    requires: [hub, mtls]
+    question: Does every spoke refuse plain HTTP and TLS clients without the hub's certificate?
+    load: null
+    steps:
+      - from the hub's cluster, probe every spoke's request and metrics ports
+    passes_when:
+      - each probe is refused at the TLS layer; the in-cluster plain ports of a spoke in the hub's cluster still serve
+    runner: scenario
+    minutes: 2
