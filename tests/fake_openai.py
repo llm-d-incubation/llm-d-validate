@@ -89,6 +89,9 @@ def _answer(body: dict, path: str, defect: str | None) -> list[str]:
     asked = _prompt(body, path, defect)
     if path == "/v1/completions":
         prompt = body.get("prompt")
+        if isinstance(prompt, list) and prompt and all(isinstance(p, int) for p in prompt):
+            # Token ids continue from their own context: different ids, different text.
+            return [f" t{prompt[-1] + 1}", f" t{prompt[-1] + 2}", "."]
         prompt = prompt if isinstance(prompt, str) else ""
         if "Count from 1 to 10" in prompt:
             last = max(int(n) for n in re.findall(r"\d+", prompt.split(":", 1)[-1]) or ["0"])
@@ -102,6 +105,8 @@ def _answer(body: dict, path: str, defect: str | None) -> list[str]:
             # Two answers equally often; a stream carries the one the JSON requests saw second.
             city = " Lutetia" if body.get("stream") else next(_TWO_ANSWERS)
             return [city, " is", " the", " capital", "."]
+        if "capital of Japan" in prompt:
+            return [" Tokyo", " is", " the", " capital", "."]
         return [" Paris", " is", " the", " capital", "."]
     if "Count from 1 to 10" in asked:
         return ["1", *(f", {n}" for n in range(2, 11))]
@@ -547,8 +552,8 @@ def _chat_stream(
 # ------------------------------------------------------------------ completions
 
 
-def _prompts(body: dict, defect: str | None) -> list[tuple[str, int]]:
-    """Each prompt with its token count: a string, a list of them, token ids or lists of ids."""
+def _prompt_items(body: dict, defect: str | None) -> list:
+    """Each prompt as sent: a string, a list of them, token ids or lists of ids."""
     prompt = body.get("prompt")
     if isinstance(prompt, str):
         items = [prompt]
@@ -556,10 +561,13 @@ def _prompts(body: dict, defect: str | None) -> list[tuple[str, int]]:
         items = [prompt]
     else:
         items = list(prompt or [])
-    if defect == "prompt_list_first_only":
-        items = items[:1]
+    return items[:1] if defect == "prompt_list_first_only" else items
+
+
+def _prompts(body: dict, defect: str | None) -> list[tuple[str, int]]:
+    """Each prompt with its token count."""
     out = []
-    for item in items:
+    for item in _prompt_items(body, defect):
         if isinstance(item, str):
             out.append((item, max(1, len(item.split()))))
         else:
@@ -574,18 +582,27 @@ def _prompts(body: dict, defect: str | None) -> list[tuple[str, int]]:
 def _completions(body: dict, model: str, defect: str | None) -> tuple[int, dict | None, str | None]:
     prompts = _prompts(body, defect)
     n = body.get("n") or 1
-    pieces, finish, matched = _generate(body, "/v1/completions", defect)
     created = int(time.time())
     ident = f"cmpl-{uuid.uuid4().hex}"
-    usage = _usage(sum(c for _, c in prompts), len(pieces) * n * len(prompts), defect)
     if body.get("stream"):
+        pieces, finish, matched = _generate(body, "/v1/completions", defect)
+        usage = _usage(sum(c for _, c in prompts), len(pieces) * n * len(prompts), defect)
         return (
             200,
             None,
             _completion_stream(body, model, defect, pieces, finish, ident, created, usage),
         )
+    # Each prompt decodes from its own context. `first_prompt_kv` decodes every prompt from the
+    # first one's KV, as a P/D split that hands one KV transfer to several prompts does.
+    items = _prompt_items(body, defect)
+    answers = [_generate({**body, "prompt": item}, "/v1/completions", defect) for item in items]
+    if defect == "first_prompt_kv":
+        answers = answers[:1] * len(answers)
+    usage = _usage(sum(c for _, c in prompts), n * sum(len(a[0]) for a in answers), defect)
     choices = []
-    for p, (text, count) in enumerate(prompts):
+    for p, ((text, count), (pieces, finish, matched)) in enumerate(
+        zip(prompts, answers, strict=True)
+    ):
         for j in range(n):
             echoed = text if body.get("echo") and defect != "echo_ignored" else ""
             choice = {

@@ -418,3 +418,9 @@ known_failures:
   ingress: router
   issue: vllm-project/vllm#61857
   fix: vllm-project/vllm#61857
+# Completions with a prompt list through the P/D split: every prompt after the first is decoded
+# from the first prompt's KV, with HTTP 200. The fix answers such requests 400 instead.
+- check: prompt_answer
+  cases: ['openai_completions.prompt_forms[strings]']
+  issue: vllm-project/vllm#65063
+  fix: vllm-project/vllm#65063
