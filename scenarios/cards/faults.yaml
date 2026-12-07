@@ -140,7 +140,7 @@ cards:
     passes_when:
       - the pod is ready within the target's declared start bound
       - its log never goes 5 minutes without a line before it is ready
-      - it serves requests within 2 minutes of being ready
+      - one request sent straight to it within 2 minutes of being ready succeeds; the other engines get none
     restore: the engine group's replicas
     runner: scenario
     minutes: 45
@@ -154,7 +154,7 @@ cards:
     why: An engine can fail the first requests that reach it after a long idle stretch.
     load: {shape: agentic-sessions, minutes: 3}
     steps:
-      - send nothing for 30 minutes, then the card's load through the router
+      - wait until no engine has completed a request for 30 minutes, counting the idle time the run already recorded (RS-09 sends the other engines nothing), then send the card's load through the router
     passes_when:
       - no request fails, and every engine completes at least one request
       - TTFT p90 of the first minute is within 2x that of the last minute

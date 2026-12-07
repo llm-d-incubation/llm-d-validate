@@ -112,6 +112,7 @@ def check(suite: dict, loads: dict, families: list[dict]) -> tuple[list[str], di
                 errors.append(
                     f"{at}: minutes must be a whole number, 0 exactly when the card has during"
                 )
+    order = list(cards)
     for cid, (where, c) in cards.items():
         host = c.get("during")
         if host is None:
@@ -124,6 +125,8 @@ def check(suite: dict, loads: dict, families: list[dict]) -> tuple[list[str], di
             errors.append(
                 f"{where} {cid}: a card that runs during another takes its load; load must be null"
             )
+        elif order.index(host) > order.index(cid):
+            errors.append(f"{where} {cid}: during {host}, which comes later in catalog order")
     return errors, {cid: c for cid, (_, c) in cards.items()}
 
 
@@ -161,8 +164,8 @@ def select(
     """The cards a run takes, in catalog order, each with RUN or SKIP and why, and the minutes.
 
     `only` names cards. Otherwise a suite picks layers, tiers or ids, and `families` and `layers`
-    narrow it; with neither a suite nor a narrowing, the `pr` suite. `budget` keeps cards in
-    order while they fit.
+    narrow it; with neither a suite nor a narrowing, the `pr` suite. A card that runs during
+    another brings its host. `budget` keeps cards in order while they fit.
     """
     if only:
         unknown = [i for i in only if i not in cards]
@@ -185,6 +188,9 @@ def select(
             and (not families or c["id"].split("-")[0] in families)
             and (not layers or c["layer"] in layers)
         ]
+    hosts = {c["during"] for c in picked if "during" in c}
+    ids = {c["id"] for c in picked} | hosts  # a card that runs during another brings its host
+    picked = [c for c in cards.values() if c["id"] in ids]
     status: dict[str, str] = {}
     spent = 0
     for c in picked:  # catalog order puts a host card before the cards that run during it

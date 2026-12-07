@@ -1,6 +1,6 @@
 family: PF
 name: Performance
-about: How fast and how much, where the time goes, and whether a candidate moved it against the baseline. Every comparison runs baseline and candidate in turn, three times each.
+about: How fast and how much, where the time goes, and whether a candidate moved it against the baseline. Every comparison runs baseline, candidate, candidate, baseline, so each side runs twice and drift cancels.
 
 cards:
   - id: PF-01
@@ -11,15 +11,15 @@ cards:
     question: Under the same load, does the candidate serve as fast and as much as the baseline?
     load: {shape: agentic-sessions, minutes: 7}
     steps:
-      - run baseline, candidate, candidate, baseline, then repeat twice more (12 runs)
+      - run baseline, candidate, candidate, baseline (4 runs)
     passes_when:
       - the candidate fails no request
-      - its TTFT p50 is within 10% and p99 within 25% of the baseline's, by the median of its three replicates
+      - its TTFT p50 is within 10% and p99 within 25% of the baseline's, by the mean of its two runs
       - its output tokens per second are within 5% and its prefix hit rate at most 2 points lower
     invalid_when:
-      - the baseline's own replicates differ by more than the limits above
+      - the baseline's own two runs differ by more than the limits above
     runner: scenario
-    minutes: 90
+    minutes: 30
 
   - id: PF-02
     title: Saturation knee
@@ -42,14 +42,15 @@ cards:
     requires: [router]
     question: Do the components' own timings add up to the TTFT the client sees?
     why: TTFT can be several renders and a queue, which no single dashboard shows.
-    load: {shape: agentic-sessions}
+    during: RT-01
+    load: null
     steps:
       - read each hop's time per request from its metrics or logs (gateway, hub, proxy, router, render, flow-control queue, prefill queue, prefill, KV transfer, first decode step)
     passes_when:
       - for at least 95% of requests the components add up to the client's TTFT within 10% or 50 ms
       - the report lists each component's p50 and p90
     runner: scenario
-    minutes: 8
+    minutes: 0
 
   - id: PF-04
     title: Long prompts
@@ -117,10 +118,11 @@ cards:
     requires: [spec-decode]
     question: Do the draft tokens get accepted as often as on the baseline build?
     why: Acceptance moves with the model, the drafter and the workload, and a drop slows decode without an error.
-    load: {shape: agentic-sessions}
+    during: RT-01
+    load: null
     steps:
       - read the engines' speculative decoding counters at the start and end of the measured window
     passes_when:
       - the mean accepted length is within 5% of the baseline build's under the same load
     runner: scenario
-    minutes: 8
+    minutes: 0

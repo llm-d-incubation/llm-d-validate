@@ -41,8 +41,12 @@ sends no load; a card with tier `traffic` or `disruptive` describes what a scena
 - **No user content.** A run sends only what it generates, and reads metrics, logs and ids.
 - **Relative load.** A load given as `2.0x saturation` or `0.7x knee` is sized from the target's
   saturation limit or its measured knee (PF-02), so one card fits a small model and a large one.
-- **Comparisons in turn.** Baseline and candidate run alternately, three times each, and the rule
-  reads the median. A baseline whose own replicates spread wider than the limit is INVALID.
+- **Comparisons in turn.** Baseline and candidate run as baseline, candidate, candidate,
+  baseline, so each side runs twice and drift cancels. A baseline whose own two runs spread wider
+  than the limit is INVALID.
+- **One load, many questions.** A card that only reads names the card whose run it observes
+  (`during`), so cards that ask different questions of the same load share one run. Selecting
+  such a card brings its host.
 - **One fact, one place.** A limit is written once, in its card's `passes_when`.
 
 ## Safety

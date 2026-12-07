@@ -52,6 +52,7 @@ def test_catalog_md_is_in_step(parts):
         ("RT-01", "minutes", 0, "0 exactly when the card has during"),
         ("RO-02", "during", "XX-99", "during unknown card"),
         ("RO-02", "load", {"shape": "chat-short"}, "load must be null"),
+        ("MC-02", "during", "MC-03", "comes later in catalog order"),
     ],
 )
 def test_broken_card_is_caught(parts, cid, key, value, expect):
@@ -111,6 +112,23 @@ def test_family_without_suite_takes_every_layer(parts):
         suite, cards, set(suite["capabilities"]), families=["MC"], allow_disruptive=True
     )
     assert {c["id"] for c, _ in rows} == {f"MC-0{i}" for i in range(1, 10)}
+
+
+def test_a_card_brings_its_host(parts):
+    suite, _, _ = parts
+    _, cards = catalog.check(*parts)
+    rows, spent = catalog.select(suite, cards, set(suite["capabilities"]), only=["OB-01", "KV-02"])
+    assert [(c["id"], s) for c, s in rows] == [
+        ("RT-01", "RUN 12 min"),
+        ("KV-02", "RUN during RT-01"),
+        ("OB-01", "RUN during RT-01"),
+    ]
+    assert spent == 12
+    rows, _ = catalog.select(suite, cards, {"router", "pd"}, only=["KV-04"], budget=5)
+    assert [(c["id"], s) for c, s in rows] == [
+        ("RT-01", "SKIP over the budget"),
+        ("KV-04", "SKIP runs during RT-01, which does not run"),
+    ]
 
 
 def test_unknown_selection_is_refused(parts):

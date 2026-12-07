@@ -9,12 +9,13 @@ cards:
     tier: traffic
     requires: [router]
     question: Over one window, do the client, the router and the engines count the same requests?
-    load: {shape: agentic-sessions}
+    during: RT-01
+    load: null
     steps: []
     passes_when:
       - the router's and the engines' completed counts are each within 1% of the client's
     runner: scenario
-    minutes: 8
+    minutes: 0
 
   - id: OB-02
     title: Every request has a decision record
@@ -23,13 +24,14 @@ cards:
     requires: [router]
     question: Can every request be traced to the routing decision that placed it?
     why: A router log that holds only part of its decisions leaves a routing result unexplained.
-    load: {shape: agentic-sessions}
+    during: RT-01
+    load: null
     steps:
       - join client rows to decision records (router and hub) by x-request-id
     passes_when:
       - at least 99% of requests have a decision record at every routing layer they passed
     runner: scenario
-    minutes: 8
+    minutes: 0
 
   - id: OB-03
     title: Alerts fire on a fault

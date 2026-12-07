@@ -9,13 +9,14 @@ cards:
     tier: traffic
     requires: [router]
     question: Does the prefix cache hit as much as the load makes possible?
-    load: {shape: agentic-sessions, minutes: 10}
+    during: RT-01
+    load: null
     steps:
       - compute the load's ceiling from the seed: the share of prompt tokens that a perfect cache of unlimited size would hit
     passes_when:
       - the engines' prefix hit rate over the measured window is within 5 points of the ceiling
     runner: scenario
-    minutes: 12
+    minutes: 0
 
   - id: KV-02
     title: The router's picture matches the engines
@@ -24,13 +25,14 @@ cards:
     requires: [router, kv-events]
     question: For each request, does the hit the router predicted match the cached tokens the engine reports?
     why: A router index that goes blind or predicts low while engines hit degrades routing without an error.
-    load: {shape: agentic-sessions, minutes: 10}
+    during: RT-01
+    load: null
     steps:
       - join the router's predicted hit per request with usage.prompt_tokens_details.cached_tokens
     passes_when:
       - the mean absolute gap is under 5 points of the prompt, and under 15 points for 95% of requests
     runner: scenario
-    minutes: 12
+    minutes: 0
 
   - id: KV-03
     title: The CPU tier serves evicted prefixes
@@ -53,10 +55,11 @@ cards:
     tier: traffic
     requires: [pd]
     question: Does every request's KV reach its decode engine, and how long does the move take?
-    load: {shape: agentic-sessions}
+    during: RT-01
+    load: null
     steps: []
     passes_when:
       - the engines report no failed or timed-out KV transfer
       - the decode engines never compute a prefill themselves for a transferred request
     runner: scenario
-    minutes: 8
+    minutes: 0
