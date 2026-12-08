@@ -382,6 +382,7 @@ def test_prompt_forms_pass_on_a_healthy_fleet(tmp_path):
     "defect,failing",
     [
         ("prompt_list_first_only", ["prompt_forms[fake-strings]", "[fake-token_id_lists]"]),
+        ("first_prompt_kv", ["prompt_forms[fake-strings]", "[fake-token_id_lists]"]),
         ("token_ids_as_text", ["prompt_forms[fake-token_ids]", "[fake-token_id_lists]"]),
         ("echo_ignored", ["test_completions_echo"]),
         ("stream_text_differs", ["test_completions_streaming_matches_json"]),
@@ -407,6 +408,23 @@ STREAM_PARITY = "test_completions_streaming_matches_json"
 
 def _checks(record) -> dict[str, bool]:
     return {check["name"]: check["ok"] for check in record["checks"]}
+
+
+@pytest.mark.parametrize("form", ["strings", "token_id_lists"])
+def test_a_choice_answering_the_first_prompt_fails_as_prompt_answer(tmp_path, form):
+    """Later prompts decoded from the first prompt's KV: well-formed choices, wrong answers."""
+    code, (record,) = contract_records(
+        tmp_path,
+        f"test_completions_prompt_forms and {form}",
+        PROMPT_CAPS,
+        surfaces=("completions",),
+        openai_contract_defect="first_prompt_kv",
+    )
+    assert record["outcome"] == "fail", record
+    checks = _checks(record)
+    assert checks["choice_indices"] is True
+    assert checks["prompt_answer"] is False
+    assert code == 1
 
 
 @pytest.mark.parametrize("defect", ["stream_text_differs", "stream_prompt_count_differs"])
