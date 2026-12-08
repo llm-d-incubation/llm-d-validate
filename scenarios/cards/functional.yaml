@@ -61,6 +61,42 @@ cards:
     runner: scenario
     minutes: 5
 
+  - id: FN-05
+    title: Long tool arguments stream without stalling the server
+    layer: functional
+    tier: traffic
+    requires: []
+    question: Does a tool call with a large argument stream as it is generated, while every engine keeps answering its health check?
+    why: Tool-call parsers that re-read the whole argument on every token pinned the API server at one core, so /health timed out and liveness killed the engine.
+    load: null
+    steps:
+      - read every engine's /health latency for 30 s at idle
+      - send one streamed request that forces a write_file call with a 60 KB content argument holding quotes, backslashes and the model's own tool-call delimiters, then the same request 4 at a time
+      - read every engine's /health latency each second throughout
+    passes_when:
+      - every call's streamed arguments join into valid JSON holding the whole content
+      - the first argument delta arrives before half the stream's duration has passed
+      - every engine answers /health within 5 s throughout, at a p99 within twice its idle value
+    runner: scenario
+    minutes: 4
+
+  - id: FN-06
+    title: Long non-streaming answers come back
+    layer: functional
+    tier: traffic
+    requires: [output-cap]
+    question: Does a non-streaming request that generates to the output cap get its whole answer, with no hop timing out and no engine stalling as it builds the response?
+    why: Building one non-streaming response from a 50,000 to 100,000-token output held an API server's event loop for over two minutes, so its health checks failed and the engine was killed with every request on it.
+    load: null
+    steps:
+      - send 3 non-streaming requests at once that ignore end-of-sequence and ask for the output cap
+      - read every engine's /health latency each second until all 3 return
+    passes_when:
+      - all 3 return 200 with finish reason length, and no hop answers 502 or 504
+      - every engine answers /health within 5 s throughout, including the seconds after generation ends
+    runner: scenario
+    minutes: 10
+
   - id: FN-07
     title: Cancelled requests release their slot
     layer: functional
@@ -107,3 +143,20 @@ cards:
       - each declared header arrives at the router unchanged, and each request is answered as without it
     runner: scenario
     minutes: 5
+
+  - id: FN-10
+    title: Large request bodies do not stall the server
+    layer: functional
+    tier: traffic
+    requires: []
+    question: Do request bodies of tens of megabytes get an answer, while every engine keeps answering its health check?
+    why: One malformed 100 KB body logged 23 MB and stalled the API server 2 to 4 s per megabyte, so liveness killed it twice.
+    load: null
+    steps:
+      - send 4 chat requests at once with 24 MB bodies
+      - read every engine's /health latency each second until all 4 return
+    passes_when:
+      - each request gets an answer within 120 s, a 4xx included, and none a 5xx
+      - every engine answers /health within 5 s throughout, and no router or engine restarts
+    runner: scenario
+    minutes: 3

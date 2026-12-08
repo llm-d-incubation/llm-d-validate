@@ -54,11 +54,11 @@ suites:
     description: >-
       what a deployment, a new model or a new build must pass before it serves production; the
       cards a target lacks the capability for are SKIP
-    ids: [SM-01, SM-02, SM-03, SM-05, SM-06, FN-01, FN-02, FN-03, FN-04, FN-07, FN-08, FN-09,
-          RT-01, RT-04, RT-05, FC-01, FC-02, FC-04, KV-01, KV-02, KV-03, KV-04,
+    ids: [SM-01, SM-02, SM-03, SM-05, SM-06, FN-01, FN-02, FN-03, FN-04, FN-05, FN-06, FN-07, FN-08, FN-09, FN-10,
+          RT-01, RT-04, RT-05, RT-06, FC-01, FC-02, FC-04, KV-01, KV-02, KV-03, KV-04,
           MC-01, MC-02, MC-03, MC-04, MC-05, MC-06, MC-07, MC-08, MC-09,
           RS-01, RS-02, RS-03, RS-04, RS-06, RS-07, RS-08, RS-09, RS-10, RO-01, RO-02, RO-03, RO-04,
-          PF-01, PF-02, PF-06, PF-07, PF-08, SK-01, SK-02, OB-01, OB-02, OB-03, AG-01]
+          PF-01, PF-02, PF-06, PF-07, PF-08, PF-09, PF-10, SK-01, SK-02, OB-01, OB-02, OB-03, AG-01]
   release:
     description: everything
     layers: [smoke, functional, scenario, fault, performance, soak]
