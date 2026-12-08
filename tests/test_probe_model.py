@@ -52,3 +52,19 @@ def test_main_refuses_to_run_without_a_phase(probe, capsys):
     with pytest.raises(SystemExit):
         probe.main(["--model", "m"])
     assert "phases" in capsys.readouterr().err
+
+
+def test_prompts_not_read_are_never_reported_as_the_same(probe):
+    assert probe.compare_prompts(None, None) == "rendered prompt unreadable: no comparison"
+    assert probe.compare_prompts("a", None) == "rendered prompt unreadable: no comparison"
+    assert probe.compare_prompts("a", "a") == "same prompt as no effort"
+    assert probe.compare_prompts("a", "b") == "prompt differs"
+
+
+def test_a_failed_request_is_not_read_as_no_cached_tokens(probe):
+    assert probe.cache_reporting(500, {"error": {"message": "boom"}}).startswith(
+        "probe request failed"
+    )
+    assert "no cached tokens" in probe.cache_reporting(200, {"usage": {"prompt_tokens": 9}})
+    details = {"usage": {"prompt_tokens_details": {"cached_tokens": 0}}}
+    assert probe.cache_reporting(200, details) is None

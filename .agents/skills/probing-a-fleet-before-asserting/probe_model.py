@@ -85,6 +85,33 @@ def rendered_text(prompt_logprobs) -> str:
     return "".join(tokens)
 
 
+def compare_prompts(base: str | None, render: str | None) -> str:
+    """Whether an effort rendered the same prompt as no effort, claimed only from two prompts read.
+
+    Without prompt_logprobs both are None, and None == None would read as "same prompt": the very
+    evidence for declaring a fixed effort.
+    """
+    if base is None or render is None:
+        return "rendered prompt unreadable: no comparison"
+    return "same prompt as no effort" if render == base else "prompt differs"
+
+
+def cache_reporting(status: int, body: dict) -> str | None:
+    """Why the cache phase cannot measure, or None when usage reports cached tokens.
+
+    A failed request is a probe failure, not a measurement: reading it as "no cached tokens" would
+    drop cache_reuse on a transient error.
+    """
+    if status != 200:
+        return f"probe request failed (HTTP {status}); rerun the cache phase"
+    details = (body.get("usage") or {}).get("prompt_tokens_details")
+    if not isinstance(details, dict) or details.get("cached_tokens") is None:
+        return (
+            "usage reports no cached tokens: cache_reuse cannot be declared until the engine does"
+        )
+    return None
+
+
 def unique_text(words: int) -> str:
     tag = uuid.uuid4().hex[:8]
     return f"[{tag}] " + " ".join(f"w{tag}{i}" for i in range(words))
@@ -184,8 +211,7 @@ def efforts(ing: Ingress) -> None:
             message = data["choices"][0]["message"]
             reasons = message.get("reasoning_content") or message.get("reasoning")
             render = ing.rendered({"reasoning_effort": effort})
-            same = "same prompt as no effort" if render == base else "prompt differs"
-            note = f"reasoning {'yes' if reasons else 'no'}; {same if render else ''}"
+            note = f"reasoning {'yes' if reasons else 'no'}; {compare_prompts(base, render)}"
         say(f"  chat reasoning_effort={effort:13} {status} {note}")
     for effort in ("none", "minimal", "low", "medium", "high", "xhigh", "max"):
         body = {"model": ing.model, "input": "17*23? Number only.", "max_output_tokens": 1024}
@@ -271,10 +297,10 @@ def markup(ing: Ingress) -> None:
 
 
 def cache(ing: Ingress) -> None:
-    if ing.send("chat", unique_text(50))[3] is None:
-        say(
-            "  usage reports no cached tokens: cache_reuse cannot be declared until the engine does"
-        )
+    status, body, *_ = ing.send("chat", unique_text(50))
+    problem = cache_reporting(status, body)
+    if problem:
+        say(f"  {problem} {ing.error(status, body)}")
         return
     samples = []
     for words in (900, 1700, 2600, 3300, 4100, 5000):
