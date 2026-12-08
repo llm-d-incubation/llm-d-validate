@@ -80,3 +80,20 @@ cards:
       - every serving router takes at least half an even share
     runner: scenario
     minutes: 0
+
+  - id: RT-06
+    title: Simultaneous requests on a new prefix compute it once
+    layer: scenario
+    tier: traffic
+    requires: [router]
+    question: When many requests that share a prefix no engine has seen arrive together, is that prefix computed once per engine they reach, not once per request?
+    why: Six simultaneous requests with one new 19K-token prefix all computed it, because the router learns a prefix only from the engine events that follow its computation.
+    load: null
+    steps:
+      - send a wave of 8 requests at once that share a fresh 50,000-token prefix and differ only in a short question, then a wave of 32 on another fresh prefix
+      - read each response's prompt and cached tokens and the engine that served it
+    passes_when:
+      - every request succeeds
+      - the prompt tokens computed across a wave (prompt minus cached, summed) are at most one prefix per engine the wave reached, plus the requests' own questions
+    runner: scenario
+    minutes: 3

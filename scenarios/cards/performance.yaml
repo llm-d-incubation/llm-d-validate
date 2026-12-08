@@ -126,3 +126,36 @@ cards:
       - the mean accepted length is within 5% of the baseline build's under the same load
     runner: scenario
     minutes: 0
+
+  - id: PF-09
+    title: Cold long prompts do not stall decode
+    layer: performance
+    tier: traffic
+    requires: []
+    question: When long prompts no engine has cached arrive while streams are generating, do the streams keep their speed?
+    why: A burst of cold 262K-token prompts stalled decode on every engine at once, so inter-token latency went from 20 to 82 ms and output halved, with no alert.
+    load: null
+    steps:
+      - start 16 streams that generate 40,000 tokens each, and record the arrival time of every token
+      - after 20 s, send a fresh 200,000-token prompt every 20 s for 5 minutes
+    passes_when:
+      - every stream and every long prompt succeeds
+      - the streams' gap between tokens has a p50 within twice its value before the first long prompt, and no gap exceeds 10 s
+    runner: scenario
+    minutes: 7
+
+  - id: PF-10
+    title: Render time with long tool-call histories
+    layer: performance
+    tier: traffic
+    requires: []
+    question: Does the time to render and prefill a conversation grow no faster than its number of tool calls?
+    why: A chat template paired each tool result with its call by scanning the whole conversation, so long agent sessions took over 30 s to render and failed.
+    load: null
+    steps:
+      - send one request each whose history holds 400, 800, 1,600 and 3,200 tool calls and their results, with max_tokens 1
+    passes_when:
+      - every request succeeds
+      - TTFT at 3,200 calls is under 8 times its value at 400 calls, and under 30 s
+    runner: scenario
+    minutes: 3
