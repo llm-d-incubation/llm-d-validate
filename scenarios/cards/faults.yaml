@@ -1,0 +1,162 @@
+family: RS
+name: Faults and recovery
+about: What one failing component costs under load, how fast the system notices, and that it recovers without help.
+
+cards:
+  - id: RS-01
+    title: A decode engine dies
+    layer: fault
+    tier: disruptive
+    requires: [router]
+    question: When a decode engine (or the only engine, without P/D) is killed under load, what fails and how fast does routing recover?
+    load: {shape: agentic-sessions, minutes: 8}
+    steps:
+      - at 150 s force-delete one decode engine pod; let its controller replace it
+    passes_when:
+      - only requests open on that engine at the kill fail
+      - the router stops choosing it within 15 s
+      - the replacement serves requests once ready
+    runner: scenario
+    minutes: 25
+
+  - id: RS-02
+    title: A prefill engine dies
+    layer: fault
+    tier: disruptive
+    requires: [router, pd]
+    question: When a prefill engine is killed, do its paired decodes fail fast instead of waiting for KV that never comes?
+    load: {shape: agentic-sessions, minutes: 8}
+    steps:
+      - at 150 s force-delete one prefill engine pod
+    passes_when:
+      - only requests open on that prefill engine fail, each within 60 s of the kill
+      - the router stops choosing it within 15 s
+    runner: scenario
+    minutes: 25
+
+  - id: RS-03
+    title: An engine hangs
+    layer: fault
+    tier: disruptive
+    requires: [router]
+    question: When an engine freezes without exiting, is it detected and taken out of routing?
+    why: An engine whose ranks freeze without exiting keeps its pod Running and Ready.
+    load: {shape: agentic-sessions, minutes: 10}
+    steps:
+      - at 150 s stop one rank's process of one engine (SIGSTOP); the target's guard or a 5-minute limit ends it
+    passes_when:
+      - the hang is detected (restart, NotReady or the stall guard's signal) within the target's declared bound
+      - the router stops choosing the engine once it is detected
+      - no client request stays open past its own timeout
+    restore: SIGCONT, then delete the pod if it does not recover
+    runner: scenario
+    minutes: 30
+
+  - id: RS-04
+    title: Router loss, drain, join, roll and isolation
+    layer: fault
+    tier: disruptive
+    requires: [multi-router]
+    question: Does the router generation survive a kill, a drain, an added replica, a rolling restart and a cut peer link under load?
+    load: {shape: agentic-sessions, sessions: 24}
+    steps:
+      - in turn, 120 s apart: force-delete one router replica, drain one, add one, roll the router Deployment, and cut one replica's link to its peers for 60 s
+    passes_when:
+      - no request fails after the first 10 s of each action
+      - every replica that serves routes the same session to the same engine within 30 s of each action
+    runner: scenario
+    minutes: 75
+
+  - id: RS-05
+    title: The proxy restarts
+    layer: fault
+    tier: disruptive
+    requires: [router]
+    question: Does a rolling restart of the proxy in front of the router lose requests?
+    load: {shape: agentic-sessions, minutes: 6}
+    steps:
+      - at 120 s roll the proxy Deployment
+    passes_when:
+      - no request fails when the proxy has two or more replicas; with one, only requests open at the stop fail
+    runner: scenario
+    minutes: 8
+
+  - id: RS-06
+    title: A tokenizer pod dies
+    layer: fault
+    tier: disruptive
+    requires: [router, tokenizer-pool]
+    question: When a tokenizer pool pod is killed, does the router keep serving?
+    why: When every tokenizer pool pod fails at once, requests fail with them.
+    load: {shape: agentic-sessions, minutes: 6}
+    steps:
+      - at 120 s force-delete one tokenizer pool pod
+    passes_when:
+      - no request fails
+      - render time p90 stays within 2x its value before the kill
+    runner: scenario
+    minutes: 8
+
+  - id: RS-07
+    title: The coordinator restarts
+    layer: fault
+    tier: disruptive
+    requires: [router, coordinator]
+    question: Does a coordinator restart under load lose requests or leave routers out of step?
+    load: {shape: agentic-sessions, minutes: 6}
+    steps:
+      - at 120 s roll the coordinator
+    passes_when:
+      - no request fails
+      - every router reconnects within 30 s of the new coordinator being ready
+    runner: scenario
+    minutes: 8
+
+  - id: RS-08
+    title: The prefix index recovers
+    layer: fault
+    tier: disruptive
+    requires: [router, kv-events]
+    question: After a router restart, how long until its prefix index predicts as well as before?
+    load: {shape: agentic-sessions, minutes: 10}
+    steps:
+      - at 180 s roll the router
+    passes_when:
+      - KV-02's rule holds again within 3 minutes of the new router serving
+    runner: scenario
+    minutes: 12
+
+  - id: RS-09
+    title: An engine starts in bounded time
+    layer: fault
+    tier: disruptive
+    requires: []
+    question: Does a new engine become ready within the target's start bound, and keep making progress while it starts?
+    why: An engine can hang at start, Running and never Ready, for example on a full node page cache.
+    load: null
+    steps:
+      - drop the page cache on a node with free capacity, then scale one engine group up by one
+      - follow the new pod's log for progress lines until it is ready
+    passes_when:
+      - the pod is ready within the target's declared start bound
+      - its log never goes 5 minutes without a line before it is ready
+      - one request sent straight to it within 2 minutes of being ready succeeds; the other engines get none
+    restore: the engine group's replicas
+    runner: scenario
+    minutes: 45
+
+  - id: RS-10
+    title: Idle engines wake up
+    layer: fault
+    tier: traffic
+    requires: []
+    question: After a long idle stretch, does every engine answer the first requests that reach it?
+    why: An engine can fail the first requests that reach it after a long idle stretch.
+    load: {shape: agentic-sessions, minutes: 3}
+    steps:
+      - wait until no engine has completed a request for 30 minutes, counting the idle time the run already recorded (RS-09 sends the other engines nothing), then send the card's load through the router
+    passes_when:
+      - no request fails, and every engine completes at least one request
+      - TTFT p90 of the first minute is within 2x that of the last minute
+    runner: scenario
+    minutes: 35

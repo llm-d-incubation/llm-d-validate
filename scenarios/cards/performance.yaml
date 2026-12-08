@@ -1,0 +1,128 @@
+family: PF
+name: Performance
+about: How fast and how much, where the time goes, and whether a candidate moved it against the baseline. Every comparison runs baseline, candidate, candidate, baseline, so each side runs twice and drift cancels.
+
+cards:
+  - id: PF-01
+    title: Candidate against baseline
+    layer: performance
+    tier: traffic
+    requires: []
+    question: Under the same load, does the candidate serve as fast and as much as the baseline?
+    load: {shape: agentic-sessions, minutes: 7}
+    steps:
+      - run baseline, candidate, candidate, baseline (4 runs)
+    passes_when:
+      - the candidate fails no request
+      - its TTFT p50 is within 10% and p99 within 25% of the baseline's, by the mean of its two runs
+      - its output tokens per second are within 5% and its prefix hit rate at most 2 points lower
+    invalid_when:
+      - the baseline's own two runs differ by more than the limits above
+    runner: scenario
+    minutes: 30
+
+  - id: PF-02
+    title: Saturation knee
+    layer: performance
+    tier: traffic
+    requires: []
+    question: At what load does latency turn up, and has that point moved?
+    load: {shape: sweep}
+    steps:
+      - record output tokens per second and TTFT p50 and p90 at each level
+    passes_when:
+      - the knee (the last level where TTFT p90 is under twice its value at the first level) is no lower than the target's recorded knee
+    runner: scenario
+    minutes: 35
+
+  - id: PF-03
+    title: Where TTFT goes
+    layer: performance
+    tier: traffic
+    requires: [router]
+    question: Do the components' own timings add up to the TTFT the client sees?
+    why: TTFT can be several renders and a queue, which no single dashboard shows.
+    during: RT-01
+    load: null
+    steps:
+      - read each hop's time per request from its metrics or logs (gateway, hub, proxy, router, render, flow-control queue, prefill queue, prefill, KV transfer, first decode step)
+    passes_when:
+      - for at least 95% of requests the components add up to the client's TTFT within 10% or 50 ms
+      - the report lists each component's p50 and p90
+    runner: scenario
+    minutes: 0
+
+  - id: PF-04
+    title: Long prompts
+    layer: performance
+    tier: traffic
+    requires: []
+    question: Are prompts near the context limit served, without restarts, at a TTFT that grows with their length?
+    load: {shape: long-context}
+    steps: []
+    passes_when:
+      - every request succeeds and no engine restarts
+      - TTFT per prompt token at 95% of the window is under twice that at 50%
+    runner: scenario
+    minutes: 15
+
+  - id: PF-05
+    title: Cost of each routing layer
+    layer: performance
+    tier: traffic
+    requires: [router]
+    question: How much TTFT does each layer (router, hub, gateway) add?
+    load: {shape: chat-short, rate: 1.0}
+    steps:
+      - send the same seeded load straight to one engine, then through each layer in turn, to that engine alone
+    passes_when:
+      - each layer adds under 50 ms to TTFT p50 and under 150 ms to p99
+    runner: scenario
+    minutes: 25
+
+  - id: PF-06
+    title: Render time with large tool lists
+    layer: performance
+    tier: traffic
+    requires: [router]
+    question: Does the time to render a request grow no faster than its tool list?
+    why: Render cost that grows with the square of the tool count times out requests with large tool lists.
+    load: {shape: chat-short, rate: 0.5, minutes: 2}
+    steps:
+      - send the same one-turn requests with 16, 64 and 256 tool definitions, one level after another
+    passes_when:
+      - no request fails or times out
+      - TTFT p90 at 256 tools is under 16x its value at 16 tools, and under 4x its value at 64 tools
+    runner: scenario
+    minutes: 8
+
+  - id: PF-07
+    title: Long generations keep their speed
+    layer: performance
+    tier: traffic
+    requires: []
+    question: Does the time per output token stay flat as a generation grows long?
+    why: Per-step work that grows with the generated length slows decode on long answers without an error.
+    load: {shape: chat-short, sessions: 4, rate: 0.05, minutes: 15, output_tokens: 112000}
+    steps:
+      - stream four generations of 112,000 tokens each, recording the arrival time of every token
+    passes_when:
+      - the inter-token latency over the last 10% of each generation is within 20% of that over its first 10%
+    runner: scenario
+    minutes: 20
+
+  - id: PF-08
+    title: Speculative decoding acceptance
+    layer: performance
+    tier: traffic
+    requires: [spec-decode]
+    question: Do the draft tokens get accepted as often as on the baseline build?
+    why: Acceptance moves with the model, the drafter and the workload, and a drop slows decode without an error.
+    during: RT-01
+    load: null
+    steps:
+      - read the engines' speculative decoding counters at the start and end of the measured window
+    passes_when:
+      - the mean accepted length is within 5% of the baseline build's under the same load
+    runner: scenario
+    minutes: 0

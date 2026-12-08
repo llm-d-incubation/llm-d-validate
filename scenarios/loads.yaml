@@ -1,0 +1,57 @@
+# The load shapes the cards name. A card picks a shape and may override any of its parameters.
+# Every shape is multi-turn sessions that share a system prompt, each turn appending the previous
+# answer and a tool result, with answers of a fixed length (ignore_eos), on a seeded Poisson arrival
+# clock (or a closed loop for a flood). Prompt text is drawn from the seed, never from real users, so
+# two runs with one seed send the same requests in the same order. Every request carries
+# x-session-id <run>-<card>-<slot>.<gen> and x-request-id <session>-<turn>.
+# A count may be relative: '2.0x saturation' is twice the concurrency at which the target's
+# saturation detector starts queuing, '0.7x knee' is 70% of the target's recorded knee (PF-02).
+# 'minutes: until-done' keeps the load running until the card's steps finish.
+
+shapes:
+  chat-short:
+    description: one-turn sessions with no shared system prompt, so no two requests share a prefix
+    params: {sessions: 16, rate: 2.0, minutes: 5, system_tokens: 1, first_tokens: 1500, tool_tokens: 0,
+             output_tokens: 64, max_context: 1}
+
+  agentic-sessions:
+    description: >-
+      multi-turn agent sessions on a Poisson clock at a fixed rate. Every session shares one system
+      prompt, opens with task context, and each turn appends the previous answer and a tool result. At
+      max_context the session ends and a new session with a new x-session-id takes its slot.
+    params: {sessions: 40, rate: 1.0, minutes: 6, system_tokens: 2000, first_tokens: 6000, tool_tokens: 1500,
+             output_tokens: 128, max_context: 40000}
+
+  long-context:
+    description: single requests with prompts at fixed fractions of the model's context window
+    params: {fractions: [0.5, 0.75, 0.95], per_fraction: 5, concurrency: 1, output_tokens: 64}
+
+  flood:
+    description: >-
+      closed-loop load that saturates its target: a fixed number of sessions, each sending its next
+      turn as soon as the last one ends, with long answers. Aimed at one entry point (a spoke, an
+      engine) to create pressure the test then observes from another entry point.
+    params: {sessions: 120, minutes: 3, system_tokens: 2000, first_tokens: 6000, tool_tokens: 500,
+             output_tokens: 1024, max_context: 40000, closed: true}
+
+  priority-mix:
+    description: agentic-sessions split between a high and a low InferenceObjective
+    extends: agentic-sessions
+    params: {high: null, low: null, high_share: 0.3}
+
+  tenant-mix:
+    description: agentic-sessions split between tenants (fairness ids) in one priority band
+    extends: agentic-sessions
+    params: {tenants: [[tenant-a, 3], [tenant-b, 1]], objective: null}
+
+  sweep:
+    description: agentic-sessions at rising session counts, one level after another
+    extends: agentic-sessions
+    params: {levels: [8, 16, 32, 64, 96, 128], minutes_per_level: 5}
+
+  runaway-mix:
+    description: >-
+      agentic-sessions with a share of requests that ignore end-of-sequence and generate up to the
+      output cap, as a looping agent does
+    extends: agentic-sessions
+    params: {runaway_share: 0.02, runaway_tokens: cap}

@@ -1,0 +1,81 @@
+family: FC
+name: Flow control
+about: Under saturation the router serves the higher band first, shares a band fairly, and answers what it cannot serve in time.
+
+cards:
+  - id: FC-01
+    title: Objectives map to their bands
+    layer: scenario
+    tier: traffic
+    requires: [router, flow-control]
+    question: Does every InferenceObjective of the pool reach flow control with its own priority?
+    load: null
+    steps:
+      - send 3 requests naming each objective, and 3 naming none
+    passes_when:
+      - each objective's requests show in the flow-control metrics under the objective's priority
+      - requests naming none show under the default band
+    runner: scenario
+    minutes: 3
+
+  - id: FC-02
+    title: The higher band goes first
+    layer: scenario
+    tier: traffic
+    requires: [router, flow-control]
+    question: At saturation, does the higher band wait less than the lower one?
+    load: {shape: priority-mix, sessions: 2.0x saturation}
+    steps:
+      - read the saturation point from the target's detector settings; size the load at twice that
+    passes_when:
+      - the high band's queue time p90 is under a quarter of the low band's
+      - no high-band request expires or is refused
+    invalid_when:
+      - the low band never queues (the load did not saturate)
+    runner: scenario
+    minutes: 8
+
+  - id: FC-03
+    title: Tenants share a band fairly
+    layer: scenario
+    tier: traffic
+    requires: [router, flow-control]
+    question: Within one band, does a tenant sending three times as much take the band from the other?
+    load: {shape: tenant-mix, sessions: 2.0x saturation}
+    steps: []
+    passes_when:
+      - while both tenants have queued requests, each is served at least 40% of the band's tokens
+    invalid_when:
+      - the band never queues
+    runner: scenario
+    minutes: 8
+
+  - id: FC-04
+    title: Expired requests get an answer
+    layer: scenario
+    tier: traffic
+    requires: [router, flow-control]
+    question: Does a request that waits past the queue TTL get the declared refusal on time rather than hang?
+    load: {shape: flood, sessions: 3.0x saturation, minutes: 6}
+    steps: []
+    passes_when:
+      - every expired request gets the target's declared status within 10% of the TTL after it was sent
+      - no request is open longer than the TTL plus its own service time
+    invalid_when:
+      - no request waits past the TTL
+    runner: scenario
+    minutes: 8
+
+  - id: FC-05
+    title: The saturation detector holds its limit
+    layer: scenario
+    tier: traffic
+    requires: [router, flow-control]
+    question: Does the router queue exactly when engines reach the configured concurrency, and not before?
+    load: {shape: sweep, levels: [0.5x saturation, 1.0x saturation, 2.0x saturation], minutes_per_level: 4}
+    steps: []
+    passes_when:
+      - at half saturation nothing queues
+      - above saturation, each engine's running requests stay within 1 of the configured limit
+    runner: scenario
+    minutes: 14
