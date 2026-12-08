@@ -55,3 +55,21 @@ def test_card_lines_keep_limitations_and_drop_unrelated_lines(research):
 
 def test_card_lines_stop_at_the_limit(research):
     assert len(research.card_lines("\n".join(["tool use"] * 100), limit=7)) == 7
+
+
+def test_main_asks_for_the_stacks_repositories_instead_of_assuming_them(research, capsys):
+    with pytest.raises(SystemExit):
+        research.main(["Org/Model"])
+    err = capsys.readouterr().err
+    assert "--repo" in err
+    assert "vllm-project/vllm" in err and "sgl-project/sglang" in err
+
+
+def test_report_searches_only_the_named_repositories(research, monkeypatch):
+    searched = []
+    monkeypatch.setattr(research, "fetch", lambda path: None)
+    monkeypatch.setattr(
+        research, "github_hits", lambda repo, term, limit: searched.append(repo) or []
+    )
+    research.report("Org/Model", [], 5, ["sgl-project/sglang"])
+    assert searched == ["sgl-project/sglang"]

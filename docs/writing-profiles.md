@@ -228,16 +228,20 @@ do. Read them first, and write the answers down before the first declaration:
 | Text-only, or which inputs? | the Hugging Face card's limitations; `config.json` (a `vision_config`?) |
 | Reasoning on by default? A fixed effort or tiers? The off switch? | the card; the **chat template**: the kwargs it tests (`enable_thinking`, `reasoning_effort`) are the switches a request can flip |
 | Context window, default output cap | `config.json` `max_position_embeddings`; `generation_config.json` `max_new_tokens` |
-| Parsers, frontend, speculative decoding, routing | the vLLM recipe, the engine's day-0 post, then the deployment's own flags |
-| Cached tokens in usage? | the engine flags (vLLM `--enable-prompt-tokens-details`) |
+| Parsers, frontend, speculative decoding, routing | the engine's guide for the model (a vLLM recipe, the SGLang cookbook), its day-0 post, then the deployment's own flags |
+| Cached tokens in usage? | the engine flags (on vLLM, `--enable-prompt-tokens-details`) |
 
 `research_model.py` in the writing-an-infra-profile skill collects all of these. Where sources
 disagree, the card and the chat template win over cookbooks and third-party guides, and a
 measurement wins over all of them for what the deployment does today. Record the disagreement.
 
 **Find the known issues before the first run.** A new model usually ships with open parser,
-frontend and gateway issues. Search the serving stack's repositories for the model and its parser
-name (`research_model.py` does), and note each issue that bears on a case family in the profile:
+frontend and gateway issues. First establish which repositories make up the stack under test,
+since stacks differ: the engine may be vLLM, SGLang or another server, the router llm-d or none,
+the gateway LiteLLM, an Envoy-based gateway or none, and a deployment may build from a fork. Ask
+whoever runs the deployment, and check that each ingress in the profile has its repository on the
+list. Then search those repositories for the model and its parser name (`research_model.py
+--repo`), and note each issue that bears on a case family in the profile:
 the issue, what it breaks, and which cases should fail. These are predictions. A
 [`known_failures`](../profiles/REFERENCE.md#known_failures) entry needs the check and case from a
 run that showed the failure.

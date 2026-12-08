@@ -11,8 +11,12 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
 
 ## Procedure
 
-1. **Research the model before anything else.** Run
-   `python .agents/skills/writing-an-infra-profile/research_model.py <Hugging Face id> --term <parser>`
+1. **Research the model before anything else.** First ask the person which repositories make up
+   the stack under test: the engine (vLLM, SGLang or another), the router (llm-d or none), the
+   gateway (LiteLLM, an Envoy-based gateway or none), and any fork or patched build the deployment
+   uses. Check the answer against the profile's ingresses: each layer it reaches has a repository.
+   Never assume vLLM or LiteLLM. Then run
+   `python .agents/skills/writing-an-infra-profile/research_model.py <Hugging Face id> --repo <owner/name>... --term <parser>`
    and read [Research the model](../../../docs/writing-profiles.md#research-the-model-before-declaring).
    Write down what the card, the chat template's kwargs and the configs say about inputs,
    reasoning, effort, context and tools, and which open upstream issues bear on which cases. Put
@@ -141,6 +145,7 @@ measurement (a probe, with its result). A declaration copied from another profil
 | "Unmeasured, so leave it undeclared" | Undeclared skips silently. Probe it, or declare the intent and let the run decide. |
 | "This failure is the new model's defect" | Run the same probe on another model behind the ingress first. |
 | "A new model, so no known issues yet" | Day-0 models ship with open parser and frontend issues. Search before the first run. |
+| "It's a vLLM and LiteLLM stack, like the last one" | Ask which engine, router and gateway this stack runs, and any fork it builds from. Searching the wrong repositories finds nothing and reads as "no known issues". |
 
 ## Composed custom profiles
 

@@ -1,6 +1,7 @@
 """Collect a model's intended behaviour and its known upstream issues before writing its profile.
 
-    python research_model.py <Hugging Face id> [--term TEXT]... [--limit N] [--no-github]
+    python research_model.py <Hugging Face id> --repo OWNER/NAME... [--term TEXT]... [--limit N]
+    python research_model.py <Hugging Face id> --no-github
 
 Reads public sources only and sends nothing to any stack:
 
@@ -9,8 +10,14 @@ Reads public sources only and sends nothing to any stack:
 - what the model's chat template tests (`enable_thinking`, `reasoning_effort` and other kwargs are
   the real switches a request can flip), and its `generation_config.json` and `config.json`;
 - the model's Hugging Face discussions;
-- GitHub issues and PRs naming the model, or each `--term` (such as the parser name), in the
-  serving stack's repositories, through an authenticated `gh`.
+- GitHub issues and PRs naming the model, or each `--term` (such as the parser name), in each
+  `--repo`, through an authenticated `gh`.
+
+There is no default repository list, because stacks differ: the engine may be vLLM, SGLang or
+another server, the router llm-d or none, the gateway LiteLLM, an Envoy-based gateway or none.
+Ask the person which repositories make up the stack under test, one per layer the profile has an
+ingress for, plus any the deployment patches or builds from (a fork, the model's own repository).
+Run without `--repo` to see suggestions by layer.
 
 A gated model needs `HF_TOKEN` set. The report is Markdown on stdout: paste the intent it shows
 into the profile's comments, and the issues that bear on a case into its known-issues notes.
@@ -28,13 +35,12 @@ import urllib.error
 import urllib.request
 
 HUB = "https://huggingface.co"
-REPOS = (
-    "vllm-project/vllm",
-    "llm-d/llm-d",
-    "llm-d/llm-d-inference-scheduler",
-    "BerriAI/litellm",
-    "sgl-project/sglang",
-)
+# Suggestions only, by layer: the person names the stack's repositories with --repo.
+SUGGESTED_REPOS = {
+    "engine": ("vllm-project/vllm", "sgl-project/sglang", "NVIDIA/TensorRT-LLM"),
+    "router": ("llm-d/llm-d", "llm-d/llm-d-inference-scheduler"),
+    "gateway": ("BerriAI/litellm", "envoyproxy/ai-gateway", "kgateway-dev/kgateway"),
+}
 CARD_TERMS = re.compile(
     r"reason|effort|think|multimodal|image|vision|audio|text[- ]only|context|max_model_len|"
     r"tool|function call|cache|limitation|known issue|not supported|chat_template|kwargs|parser",
@@ -119,7 +125,7 @@ def github_hits(repo: str, term: str, limit: int) -> list[dict]:
     return sorted(json.loads(result.stdout or "[]"), key=lambda hit: hit["state"] != "open")
 
 
-def report(model_id: str, terms: list[str], limit: int, github: bool) -> str:
+def report(model_id: str, terms: list[str], limit: int, repos: list[str]) -> str:
     out = [f"# {model_id}", "", "## Hugging Face"]
     info = fetch_json(f"api/models/{model_id}")
     if info is None:
@@ -169,10 +175,10 @@ def report(model_id: str, terms: list[str], limit: int, github: bool) -> str:
         out.append("None found.")
 
     out += ["", "## GitHub issues and PRs"]
-    if not github:
+    if not repos:
         out.append("Skipped (--no-github).")
     else:
-        for repo in REPOS:
+        for repo in repos:
             for term in [model_id.split("/")[-1], *terms]:
                 hits = github_hits(repo, term, limit)
                 if hits:
@@ -187,8 +193,9 @@ def report(model_id: str, terms: list[str], limit: int, github: bool) -> str:
         "## Read by hand",
         "",
         f"- {HUB}/{model_id}: the card in full, Limitations and Usage",
-        f"- https://recipes.vllm.ai/{model_id}: the vLLM recipe, its flags, parsers and caveats",
-        "- the vLLM blog and the SGLang cookbook: day-0 posts name the frontend and parsers",
+        "- the serving engine's own guide for the model (for vLLM, "
+        f"https://recipes.vllm.ai/{model_id}; for SGLang, its cookbook): flags, parsers, caveats",
+        "- each stack repository's release notes and day-0 posts for the model",
         "- the provider pages the card links to: what a hosted copy promises",
         "",
     ]
@@ -200,9 +207,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("model_id", help="the Hugging Face id, such as Amazon-FMR/Ergo")
     parser.add_argument("--term", action="append", default=[], help="another GitHub search term")
     parser.add_argument("--limit", type=int, default=15, help="results per repository and term")
+    parser.add_argument(
+        "--repo",
+        action="append",
+        default=[],
+        metavar="OWNER/NAME",
+        help="a repository of the stack under test, one per flag; ask the person which",
+    )
     parser.add_argument("--no-github", action="store_true", help="skip the GitHub search")
     args = parser.parse_args(argv)
-    sys.stdout.write(report(args.model_id, args.term, args.limit, not args.no_github))
+    if not args.repo and not args.no_github:
+        suggestions = "; ".join(f"{layer}: {', '.join(r)}" for layer, r in SUGGESTED_REPOS.items())
+        parser.error(
+            "name the stack's repositories with --repo (ask the person which engine, router and "
+            f"gateway it runs, and any fork it builds from). Common ones: {suggestions}"
+        )
+    sys.stdout.write(report(args.model_id, args.term, args.limit, args.repo))
     return 0
 
 
