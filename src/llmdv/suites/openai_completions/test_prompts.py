@@ -4,9 +4,16 @@ Harnesses send batches of prompts and pre-tokenized prompts to `/v1/completions`
 prompt back with `echo`, and compare streamed text with the JSON result. Each form has its own
 observable effect: one choice per prompt, a prompt count equal to the ids sent, the prompt at
 the head of the text, the same text either way.
+
+Each choice must also answer its own prompt. A stack that decodes every prompt of a list from
+the first prompt's KV (a prefill/decode split that hands one KV transfer to several prompts)
+returns well-formed choices with the first prompt's answer, so the strings ask for two facts
+with one well-known word each, and the token-id lists must not share a continuation.
 """
 
 from __future__ import annotations
+
+import re
 
 import pytest
 
@@ -25,10 +32,12 @@ pytestmark = pytest.mark.surface("completions")
 
 IDS = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007]
 FORMS = {
-    "strings": (["Say ok.", "Say no."], 2, None),
+    "strings": (["The capital of France is", "The capital of Japan is"], 2, None),
     "token_ids": (IDS, 1, len(IDS)),
     "token_id_lists": ([IDS[:4], IDS[4:]], 2, len(IDS)),
 }
+# The word each string prompt's continuation names at temperature 0.
+ANSWERS = {"strings": ["Paris", "Tokyo"]}
 
 
 def _choices(response: dict, count: int) -> list[dict]:
@@ -42,6 +51,23 @@ def _choices(response: dict, count: int) -> list[dict]:
     return choices
 
 
+def _check_prompt_answers(choices: list[dict], form: str, count: int) -> None:
+    """Choice i answers prompt i: names its prompt's word, or differs from the other choices."""
+    texts = [next(c.get("text") for c in choices if c.get("index") == i) for i in range(count)]
+    words = ANSWERS.get(form)
+    if words:
+        expected = ", ".join(f"choice {i} names {word}" for i, word in enumerate(words))
+        right = all(
+            re.search(rf"\b{word}\b", t, re.I) for t, word in zip(texts, words, strict=True)
+        )
+    else:
+        expected = "a different text for each distinct prompt"
+        right = len(set(texts)) == count
+    if not right:
+        fail("prompt_answer", texts, f"{expected}: each choice answers its own prompt")
+    journal.record("prompt_answer", texts, expected, ok=True)
+
+
 @pytest.mark.case_id("openai_completions.prompt_forms")
 @pytest.mark.parametrize("form", list(FORMS))
 def test_completions_prompt_forms(client, surface, model, ingress, form):
@@ -51,9 +77,12 @@ def test_completions_prompt_forms(client, surface, model, ingress, form):
     completion = check_generation(
         client.post(surface.path, json_body=body), surface, model, ingress
     )
-    for choice in _choices(completion.raw, count):
+    choices = _choices(completion.raw, count)
+    for choice in choices:
         if not isinstance(choice.get("text"), str):
             fail("choice_text", choice.get("text"), "a string")
+    if count > 1:
+        _check_prompt_answers(choices, form, count)
     if prompt_tokens is not None:
         observed = completion.usage.prompt_tokens
         if observed != prompt_tokens:
