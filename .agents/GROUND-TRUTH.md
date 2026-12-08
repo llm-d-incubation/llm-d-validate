@@ -185,6 +185,15 @@ returns `input_messages: null`. *Declare `effort_rendering` on Chat only* behind
 other two need another instrument, such as a render route. See
 [`profiles/REFERENCE.md`](../profiles/REFERENCE.md#effort_rendering).
 
+**`cache_salt` isolates on Chat only through a LiteLLM gateway.** Measured on LiteLLM
+1.108.25 in front of two different vLLM models: a repeat under a new salt reads no cached tokens
+on Chat, but on Messages and Responses a repeat reads the same cached prefix under any salt, or
+none, so the salt never reaches the prefix cache on those two APIs. Whether LiteLLM or vLLM's
+Anthropic and Responses front ends drop it was not isolated (it needs an engine ingress). *Keep
+`cold_max_ratio` declared; the Messages and Responses salt cases failing is a finding for every
+model behind such a gateway, not a per-model deviation.* Check a second model before reading
+a salt failure as the new model's: `probe_model.py salt --control <model>`.
+
 ## The proxy layer
 
 **One header can have a different disposition at each layer.** The same request header can be

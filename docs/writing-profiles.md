@@ -7,21 +7,25 @@ through writing one; every field is in [REFERENCE.md](../profiles/REFERENCE.md).
 
 ## The steps
 
-1. **Copy the minimal starter or closest example** to a gitignored `profiles/<system>/<model>.local.yaml`
-   ([start from the closest example](#start-from-the-closest-example)).
-2. **Name the model**: `model.public_id` is the id the ingress advertises on `GET /v1/models`, and
+1. **Research the model before probing it**: its card, chat template and configs say what it is
+   meant to do, and its open upstream issues say what will fail
+   ([research the model](#research-the-model-before-declaring)).
+2. **Copy the minimal starter or closest example** to a gitignored `profiles/<system>/<model>.local.yaml`
+   ([start from the closest example](#start-from-the-closest-example)). Then list what you copied:
+   another deployment's declaration is that deployment's measurement, not yours.
+3. **Name the model**: `model.public_id` is the id the ingress advertises on `GET /v1/models`, and
    `model.max_model_len` its context window ([the minimum](#the-minimum)).
-3. **Describe each layer you can reach** as an ingress: its `kind` is where it sits (`gateway`,
+4. **Describe each layer you can reach** as an ingress: its `kind` is where it sits (`gateway`,
    `router` or `engine`), and `base_url_env` names the variable that holds its URL.
-4. **Name the credential by variable** with `auth: {type: bearer, key_env: <VAR>}`, or
+5. **Name the credential by variable** with `auth: {type: bearer, key_env: <VAR>}`, or
    `auth: {type: none}` for a layer that authenticates nothing. The key never enters the file.
-5. **Declare what the stack serves**: each ingress's `surfaces`, its `error_status`, and the
+6. **Declare what the stack serves**: each ingress's `surfaces`, its `error_status`, and the
    `capabilities` it supports, as a correct stack behaves
    ([declare intended behaviour](#declare-intended-behaviour)).
-6. **Check it offline** with `llmdv profile validate`, inspect overrides with
+7. **Check it offline** with `llmdv profile validate`, inspect overrides with
    `llmdv profile explain`, and preview what runs with `llmdv plan`.
-7. **Run the declarations first** with `llmdv verify --full-suite -m contract`, then the coverage
-   your deployment needs
+8. **Run the declarations first** with `llmdv verify --full-suite -m contract`, then the full
+   suite, and triage it before calling the profile done
    ([validate, plan, verify](#validate-plan-verify)).
 
 ## Start from the closest example
@@ -213,6 +217,55 @@ Header dispositions describe what the layer does. `stripped`, `forwarded` and `r
 require instrumentation to verify; `consumed` requires load. Do not substitute an observable
 disposition to obtain a passing result. A triaged success status in `error_status` declares
 that the layer does not enforce that class; cite the decision when changing it.
+
+## Research the model before declaring
+
+A probe shows what a deployment does today; only the model's own sources say what it is meant to
+do. Read them first, and write the answers down before the first declaration:
+
+| Question | Source |
+| --- | --- |
+| Text-only, or which inputs? | the Hugging Face card's limitations; `config.json` (a `vision_config`?) |
+| Reasoning on by default? A fixed effort or tiers? The off switch? | the card; the **chat template**: the kwargs it tests (`enable_thinking`, `reasoning_effort`) are the switches a request can flip |
+| Context window, default output cap | `config.json` `max_position_embeddings`; `generation_config.json` `max_new_tokens` |
+| Parsers, frontend, speculative decoding, routing | the vLLM recipe, the engine's day-0 post, then the deployment's own flags |
+| Cached tokens in usage? | the engine flags (vLLM `--enable-prompt-tokens-details`) |
+
+`research_model.py` in the writing-an-infra-profile skill collects all of these. Where sources
+disagree, the card and the chat template win over cookbooks and third-party guides, and a
+measurement wins over all of them for what the deployment does today. Record the disagreement.
+
+**Find the known issues before the first run.** A new model usually ships with open parser,
+frontend and gateway issues. Search the serving stack's repositories for the model and its parser
+name (`research_model.py` does), and note each issue that bears on a case family in the profile:
+the issue, what it breaks, and which cases should fail. These are predictions. A
+[`known_failures`](../profiles/REFERENCE.md#known_failures) entry needs the check and case from a
+run that showed the failure.
+
+**Intent beats a contradiction you can see.** When a source says a feature does not exist (a
+fixed effort, no image input), declare that, so the cases that assume it skip. Declaring the
+feature and expecting its cases to "fail by design" files a false finding on every run.
+
+**Attribute a surprise before declaring around it.** When a result is unexpected, repeat the probe
+on another model behind the same ingress (`probe_model.py --control`). Behaviour both share belongs
+to the ingress or the engine, not to the model: keep the intended declaration and report it once.
+
+What a measurement means for a declaration (`probe_model.py` in the
+probing-a-fleet-before-asserting skill takes each of these):
+
+| You measured | Declare |
+| --- | --- |
+| An image answers 400 naming a text-only model | `error_status.image_input: [400]` and every image feature `rejected`; no `vision`; no `image_read` client session |
+| Every effort answers 200 and renders the same prompt, and the card says the effort is fixed | one entry in `chat_reasoning_efforts` (the order case needs two and skips); `messages_checks` without `effort_effect`; `effort_rendering: null`. Keep the quiet effort that turns reasoning off |
+| Efforts render different prompts (Chat `prompt_logprobs`) | `effort_rendering` with the marker you read |
+| A history holding a tool call renders between fixed markers | those markers in `model.tools.markup`, so the markup-leak checks arm |
+| Usage reports no cached tokens | no `cache_reuse`; ask for the engine flag. The cases needing it skip |
+| A repeat reads floor((P−1)/B)·B − w·B tokens on every prompt size | `cache_reuse.block_size: B`, `withheld_blocks: w` |
+| A prefix cached on one API is read whole on another | those APIs in `render_equivalent` |
+| Two settings share the whole prefix | that pair in `equivalent_settings` |
+| Tool schema keys render in the order sent | `canonical_tool_keys: false` |
+| A salted repeat reads nothing on an API | `cold_max_ratio` with `cache_salt` in `extension_options` |
+| A different salt reads the same cache on an API, and on the control model too | keep the declaration; the ingress drops the salt (see GROUND-TRUTH) |
 
 ## Validate, plan, verify
 

@@ -1,6 +1,6 @@
 ---
 name: writing-an-infra-profile
-description: Use when writing, updating or reviewing an `llmdv` infra-profile; when choosing error_status, unstructured_errors, header dispositions, efforts, capabilities or change sentinels; when deciding which case families to leave out; when tempted to declare what a probe returned; before naming LiteLLM, an llm-d router or EPP, or vLLM behind an ingress; when one stack needs several profiles (models, engines, an llm-d guide's deployment configurations); when publishing a profile that was written against a private stack; or when a profile change must be reflected in its folder README's description of what a verification command selects.
+description: Use when writing, updating or reviewing an `llmdv` infra-profile; when onboarding a new model and deciding what it is meant to do (reasoning effort, thinking, modalities, tool markup); when copying declarations from another model's profile; when choosing error_status, unstructured_errors, header dispositions, efforts, capabilities or change sentinels; when deciding which case families to leave out; when tempted to declare what a probe returned; before naming LiteLLM, an llm-d router or EPP, or vLLM behind an ingress; when one stack needs several profiles (models, engines, an llm-d guide's deployment configurations); when publishing a profile that was written against a private stack; or when a profile change must be reflected in its folder README's description of what a verification command selects.
 ---
 
 # Writing an infra-profile
@@ -11,22 +11,36 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
 
 ## Procedure
 
-1. Reuse the [closest profile](../../../profiles/README.md), or copy the minimal starter to a
+1. **Research the model before anything else.** Run
+   `python .agents/skills/writing-an-infra-profile/research_model.py <Hugging Face id> --term <parser>`
+   and read [Research the model](../../../docs/writing-profiles.md#research-the-model-before-declaring).
+   Write down what the card, the chat template's kwargs and the configs say about inputs,
+   reasoning, effort, context and tools, and which open upstream issues bear on which cases. Put
+   both in the profile's comments. This is the intent every later declaration answers to.
+2. Reuse the [closest profile](../../../profiles/README.md), or copy the minimal starter to a
    gitignored `*.local.yaml`. Declare only reachable ingresses. The starter is partial coverage.
-2. Before any live step, read [ENVIRONMENT.md](../../ENVIRONMENT.md), establish available access
+   Then run `profile_gaps.py <new> <ingress> <references>...`: everything it lists as copied from
+   one reference is unverified here, and everything the references declare that you do not is
+   declared from evidence or named as an exclusion.
+3. Before any live step, read [ENVIRONMENT.md](../../ENVIRONMENT.md), establish available access
    and load credentials without printing them. Never mutate the cluster.
-3. Measure deployment facts and confirm layer identities with read-only evidence. Follow
-   [the probing skill](../probing-a-fleet-before-asserting/SKILL.md) before asserting live behavior.
-4. Declare intended behavior; record probes separately. Review vocabulary values
-   relevant to the target surfaces and declare the intended contract, respecting schema constraints. Name each exclusion and its reason;
-   an unprobed or failing promised feature is not an exclusion.
-5. Validate, explain and plan offline; then, within the authorized live scope, run
-   `--full-suite -m contract` before broader verification of a newly authored profile.
-6. Seed sentinels from a known-good run using the [seeding procedure](../../../docs/profile-provenance.md#seed-change-sentinels).
+4. Measure deployment facts and confirm layer identities with read-only evidence. Follow
+   [the probing skill](../probing-a-fleet-before-asserting/SKILL.md) and its `probe_model.py`
+   before asserting live behavior. Repeat any surprise on a second model behind the same ingress
+   (`--control`) before attributing it to the model.
+5. Declare intended behavior; record probes separately. Where the research says a feature does
+   not exist (a fixed effort, no image input), declare that so its cases skip; never declare it and
+   plan for the cases to fail. Review vocabulary values relevant to the target surfaces and
+   declare the intended contract, respecting schema constraints. Name each exclusion and its
+   reason; an unprobed or failing promised feature is not an exclusion.
+6. Validate, explain and plan offline; then, within the authorized live scope, run
+   `--full-suite -m contract`, then the full suite, before calling a newly authored profile done.
+7. Seed sentinels from a known-good run using the [seeding procedure](../../../docs/profile-provenance.md#seed-change-sentinels).
    Never invent measured values; keep unseeded status visible until evidence exists.
-7. Keep failures for triage. Change a behavior expectation only after a recorded decision.
-   Known-failure labels never turn a failure into a pass.
-8. Keep committed profiles, comments, issues and PRs free of cluster-identifying details.
+8. Keep failures for triage. Change a behavior expectation only after a recorded decision.
+   Known-failure labels never turn a failure into a pass. A predicted upstream issue becomes a
+   label only when the run shows it, with that run's check and cases.
+9. Keep committed profiles, comments, issues and PRs free of cluster-identifying details.
    Update the folder README and generated selection section with the profile.
 
 ## Update an existing stack or guide profile
@@ -110,6 +124,23 @@ Keep the case failing until triage establishes a defect or an intended deviation
 In guide documentation and YAML comments, lead with deployment configuration and validation
 purpose. Put upstream workflow mappings in labeled maintainer provenance. Follow the
 [documentation terminology guidance](../../../docs/maintaining-docs.md).
+
+## Rule 5: research before you probe
+
+A probe says what a deployment does; the card and chat template say what the model is meant to
+do, and only the second can decide a declaration. Read them first, search the upstream issues, and
+let each declaration cite its source: intent (card, template, recipe), deployment fact (flags) or
+measurement (a probe, with its result). A declaration copied from another profile cites none.
+
+| Thought | Reality |
+| --- | --- |
+| "I'll probe first and read the card later" | The card often states the answer. A fixed reasoning effort is in the limitations, not in any probe. |
+| "Every effort answered 200, so declare them all" | Accepted is not acted on. A fixed-effort model fails `effort_effect` and the effort-order case at random. |
+| "Those cases will fail by design; triage will sort it out" | If the intent is known, declare it now; a known-wrong declaration is a false finding on every run. |
+| "The reference profile declares it" | A reference's declaration is that deployment's measurement. `profile_gaps.py` lists what you inherited. |
+| "Unmeasured, so leave it undeclared" | Undeclared skips silently. Probe it, or declare the intent and let the run decide. |
+| "This failure is the new model's defect" | Run the same probe on another model behind the ingress first. |
+| "A new model, so no known issues yet" | Day-0 models ship with open parser and frontend issues. Search before the first run. |
 
 ## Composed custom profiles
 
