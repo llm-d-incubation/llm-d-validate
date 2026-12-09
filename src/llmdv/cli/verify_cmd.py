@@ -438,27 +438,13 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
         )
         run.setup_commands = report.resolved_setup
         run.preflight_report = report
-        for warning in report.warnings:
-            log.warning("preflight: %s", warning.render())
+        show_preflight(profile, selected, report, "preflight failed; not running any tests")
         if not report.ok:
             run.outcome.preflight_problems = [problem.render() for problem in report.problems]
-            log.error("preflight failed; not running any tests")
-            for problem in report.problems:
-                for line in problem.render().splitlines():
-                    log.error("  %s", line)
             emit("")
             emit("preflight failed -- this is an environment problem, not a fleet result.")
             emit("Nothing was tested. Fix the above, or re-run with --skip-preflight.")
             return PREFLIGHT
-        banner.phase("preflight", len(selected), unit="ingress")
-        for ingress_id in selected:
-            ingress = profile.ingress(ingress_id)
-            banner.phase_line(
-                "ok",
-                ingress_id,
-                ingress.base_url,
-                f"{report.latency_ms.get(ingress_id, 0):.0f}ms",
-            )
     elif args.remote_output or getattr(args, "artifact_sink", None):
         for uri, flag in (
             (args.remote_output, "--remote-output"),
@@ -498,6 +484,32 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
     if code == TEST_FAILURES and environment_only(records):
         return PREFLIGHT
     return code
+
+
+def show_preflight(
+    profile: Profile, selected: list[str], report: preflight.Report, failed: str
+) -> None:
+    """Log a preflight report: warnings, then the problems under `failed`, or the passing section.
+
+    Shared with `llmdv preflight`, so a check run alone reads exactly as it does before a run.
+    """
+    for warning in report.warnings:
+        log.warning("preflight: %s", warning.render())
+    if not report.ok:
+        log.error("%s", failed)
+        for problem in report.problems:
+            for line in problem.render().splitlines():
+                log.error("  %s", line)
+        return
+    banner.phase("preflight", len(selected), unit="ingress")
+    for ingress_id in selected:
+        ingress = profile.ingress(ingress_id)
+        banner.phase_line(
+            "ok",
+            ingress_id,
+            ingress.base_url,
+            f"{report.latency_ms.get(ingress_id, 0):.0f}ms",
+        )
 
 
 def _finish(args: argparse.Namespace, run: _Run, code: int) -> int:
@@ -963,6 +975,21 @@ def select_ingresses(profile, tokens: list[str]) -> tuple[list[str], list[str]]:
     return [i for i in profile.ingress_ids if i in wanted], unknown
 
 
+def unknown_ingress_messages(profile, unknown: list[str]) -> list[str]:
+    """One usage error per --ingress value that names no ingress the profile declares."""
+    messages = []
+    for token in unknown:
+        what = (
+            "names no ingress id"
+            if not token.strip(" ,")
+            else f"is not in profile {profile.name!r}"
+        )
+        messages.append(
+            f"--ingress {token!r} {what}; it declares: {', '.join(profile.ingress_ids)}"
+        )
+    return messages
+
+
 def _unknown_selectors(profile, args) -> list[str]:
     """Names given to --ingress/--client/--surface that this profile does not define."""
     from ..surfaces.base import KNOWN_SURFACES
@@ -973,15 +1000,7 @@ def _unknown_selectors(profile, args) -> list[str]:
     except loader.ProfileError as exc:
         problems.append(str(exc))
     args.ingress, unknown = select_ingresses(profile, args.ingress or [])
-    for token in unknown:
-        what = (
-            "names no ingress id"
-            if not token.strip(" ,")
-            else f"is not in profile {profile.name!r}"
-        )
-        problems.append(
-            f"--ingress {token!r} {what}; it declares: {', '.join(profile.ingress_ids)}"
-        )
+    problems += unknown_ingress_messages(profile, unknown)
     declared_clients = [client.id for client in profile.clients]
     for client_id in args.client or []:
         if client_id not in declared_clients:

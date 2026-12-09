@@ -28,6 +28,7 @@ from . import (
     job_cmd,
     notify_cmd,
     plan_cmd,
+    preflight_cmd,
     profile_cmd,
     publish_cmd,
     style,
@@ -112,6 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
     profile_cmd.add_parser(subparsers, [parent])
     plan_cmd.add_parser(subparsers, [parent])
+    preflight_cmd.add_parser(subparsers, [parent])
     verify_cmd.add_parser(subparsers, [parent])
     publish_cmd.add_parser(subparsers, [parent])
     job_cmd.add_parser(subparsers, [parent])
