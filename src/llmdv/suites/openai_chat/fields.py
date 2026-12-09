@@ -155,6 +155,9 @@ def _probes() -> dict[str, dict[str, Any]]:
         "logprob_token_ids": {"logprobs": True, "logprob_token_ids": [1000]},
         "allowed_token_ids": {"allowed_token_ids": [1000, 1001, 1002, 1003]},
         "routed_experts_prompt_start": {"routed_experts_prompt_start": 0},
+        "kv_transfer_prompt_token_ids": {
+            "kv_transfer_params": {"prompt_token_ids": [1000, 1001, 1002, 1003]}
+        },
         "system_only": {"messages": [{"role": "system", "content": DEFAULT_PROMPT}]},
         "assistant_last": {
             "messages": [

@@ -184,3 +184,11 @@ known_failures:
   ingress: litellm
   issue: vllm-project/vllm#60585
   fix: vllm-project/vllm#60585
+- check: prompt_source
+  cases: [openai_chat.forwarded_prompt_ids]
+  issue: vllm-project/vllm#62307
+  fix: vllm-project/vllm#62333
+- check: field_status
+  cases: [openai_chat.forwarded_prompt_ids, 'openai_chat.request_field[kv_transfer_prompt_token_ids]']
+  issue: vllm-project/vllm#62307
+  fix: vllm-project/vllm#62333

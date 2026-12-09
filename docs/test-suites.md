@@ -100,7 +100,7 @@ Expand a suite for its full scope and enabling declarations.
 <details>
 <summary>OpenAI Chat</summary>
 
-Basic, streaming, usage, reasoning, fields, choices, logprobs, answer budget.
+Basic, streaming, usage, reasoning, fields, choices, logprobs, answer budget, and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
 
 **Enabled by:** `chat_completions`; `chat_fields`, `chat_options`, `chat_reasoning_efforts`, `model.reasoning`.
 

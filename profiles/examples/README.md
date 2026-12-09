@@ -62,7 +62,7 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 13 | 13 | 0 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1080 | 538 | 542 |
+| Full library | 1082 | 540 | 542 |
 
 Planned skips by class:
 
@@ -79,7 +79,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 13 | 7 | 6 |
 | Smoke | 9 | 3 | 6 |
-| Full library | 1080 | 217 | 863 |
+| Full library | 1082 | 219 | 863 |
 
 Planned skips by class:
 
@@ -98,7 +98,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 13 | 5 | 8 |
 | Smoke | 9 | 3 | 6 |
-| Full library | 1080 | 215 | 865 |
+| Full library | 1082 | 217 | 865 |
 
 Planned skips by class:
 
@@ -117,7 +117,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 53 | 43 | 10 |
 | Smoke | 27 | 17 | 10 |
-| Full library | 3234 | 1502 | 1732 |
+| Full library | 3240 | 1508 | 1732 |
 
 Planned skips by class:
 
@@ -136,7 +136,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 34 | 34 | 0 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2158 | 1122 | 1036 |
+| Full library | 2162 | 1126 | 1036 |
 
 Planned skips by class:
 
@@ -153,7 +153,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 34 | 34 | 0 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2158 | 1122 | 1036 |
+| Full library | 2162 | 1126 | 1036 |
 
 Planned skips by class:
 

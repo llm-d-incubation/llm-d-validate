@@ -1219,6 +1219,7 @@ class FakeFleet:
         extra_response_headers: dict | None = None,
         extension_options: bool = False,
         extension_option_defect: str | None = None,
+        forwarded_prompt_ids: str | None = None,
         health_status: int = 200,
         empty_chat_stream: bool = False,
         render: bool = False,
@@ -1360,6 +1361,10 @@ class FakeFleet:
         self.extra_response_headers = extra_response_headers or {}
         self.extension_options = extension_options
         self.extension_option_defect = extension_option_defect
+        # What Chat does with kv_transfer_params.prompt_token_ids: "ignored" renders `messages`,
+        # "accepted" reads the ids as the prompt, "rejected" refuses with a 400; None leaves it
+        # to the ordinary handler.
+        self.forwarded_prompt_ids = forwarded_prompt_ids
         self.health_status = health_status
         self.empty_chat_stream = empty_chat_stream
 
@@ -2348,6 +2353,22 @@ class FakeFleet:
                     payload = {"input_tokens": count}
                     if fleet.count_tokens_response is not None:
                         payload = fleet.count_tokens_response
+                    return self._send(200, payload)
+
+                if fleet.forwarded_prompt_ids and path == "/v1/chat/completions":
+                    forwarded = (body.get("kv_transfer_params") or {}).get("prompt_token_ids")
+                    if forwarded is not None and fleet.forwarded_prompt_ids == "rejected":
+                        err = {
+                            "message": "kv_transfer_params.prompt_token_ids needs a KV connector",
+                            "type": "invalid_request_error",
+                            "param": "kv_transfer_params",
+                        }
+                        return self._send(400, {"error": err})
+                    payload = extension_option_payload(body, path, fleet.model, None)
+                    if forwarded is not None and fleet.forwarded_prompt_ids == "accepted":
+                        usage = payload["usage"]
+                        usage["prompt_tokens"] = len(forwarded)
+                        usage["total_tokens"] = len(forwarded) + usage["completion_tokens"]
                     return self._send(200, payload)
 
                 if fleet.extension_options and path in ("/v1/chat/completions", "/v1/responses"):

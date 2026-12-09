@@ -42,6 +42,7 @@ capabilities:
     guided_regex: accepted
     include_obfuscation: accepted
     include_reasoning: accepted
+    kv_transfer_prompt_token_ids: ignored
     length_penalty: accepted
     logit_bias: accepted
     logprob_token_ids: accepted

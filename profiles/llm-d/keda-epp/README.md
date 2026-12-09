@@ -142,7 +142,7 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 95 | 83 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1098 | 680 | 418 |
+| Full library | 1100 | 682 | 418 |
 
 Planned skips by class:
 
@@ -160,7 +160,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 93 | 87 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1096 | 920 | 176 |
+| Full library | 1098 | 922 | 176 |
 
 Planned skips by class:
 
@@ -178,7 +178,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 95 | 89 | 6 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1098 | 922 | 176 |
+| Full library | 1100 | 924 | 176 |
 
 Planned skips by class:
 

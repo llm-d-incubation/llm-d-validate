@@ -69,6 +69,10 @@ capabilities:
     frequency_penalty: accepted
     functions: accepted
     include_obfuscation: accepted
+    # INTENT: prompt token ids a client forwards in kv_transfer_params never replace the prompt
+    # its messages render to (vllm-project/vllm#62307); the trusted hand-off between prefill and
+    # decode happens behind the router, not from client traffic.
+    kv_transfer_prompt_token_ids: ignored
     logit_bias: accepted
     message_name: accepted
     metadata: accepted

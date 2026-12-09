@@ -789,6 +789,7 @@ CHAT_FIELDS = (
     "logprob_token_ids",
     "allowed_token_ids",
     "routed_experts_prompt_start",
+    "kv_transfer_prompt_token_ids",
     "system_only",
     "assistant_last",
     "consecutive_users",
