@@ -73,3 +73,18 @@ def test_report_searches_only_the_named_repositories(research, monkeypatch):
     )
     research.report("Org/Model", [], 5, ["sgl-project/sglang"])
     assert searched == ["sgl-project/sglang"]
+
+
+def test_a_failed_search_is_reported_apart_from_no_hits(research, monkeypatch):
+    def hits(repo, term, limit):
+        if repo == "org/renamed":
+            raise RuntimeError("Invalid search query")
+        return []
+
+    monkeypatch.setattr(research, "fetch", lambda path: None)
+    monkeypatch.setattr(research, "github_hits", hits)
+    out = research.report("Org/Model", [], 5, ["org/renamed", "org/quiet"])
+    renamed, quiet = out.split('### org/renamed: "Model"')[1].split('### org/quiet: "Model"')
+    assert "Search failed" in renamed and "Invalid search query" in renamed
+    assert "None found." in quiet.split("## Read by hand")[0]
+    assert "Search failed" not in quiet

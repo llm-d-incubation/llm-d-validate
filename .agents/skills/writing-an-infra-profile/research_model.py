@@ -38,7 +38,7 @@ HUB = "https://huggingface.co"
 # Suggestions only, by layer: the person names the stack's repositories with --repo.
 SUGGESTED_REPOS = {
     "engine": ("vllm-project/vllm", "sgl-project/sglang", "NVIDIA/TensorRT-LLM"),
-    "router": ("llm-d/llm-d", "llm-d/llm-d-inference-scheduler"),
+    "router": ("llm-d/llm-d", "llm-d/llm-d-router"),
     "gateway": ("BerriAI/litellm", "envoyproxy/ai-gateway", "kgateway-dev/kgateway"),
 }
 CARD_TERMS = re.compile(
@@ -99,7 +99,11 @@ def fetch_json(path: str):
 
 
 def github_hits(repo: str, term: str, limit: int) -> list[dict]:
-    """Issues and PRs in `repo` matching `term`, open ones first."""
+    """Issues and PRs in `repo` matching `term`, open ones first.
+
+    Raises RuntimeError when the search itself fails (an unknown or renamed repository, `gh` not
+    logged in, a rate limit), so a failed search is never reported as no known issues.
+    """
     result = subprocess.run(
         [
             "gh",
@@ -121,7 +125,8 @@ def github_hits(repo: str, term: str, limit: int) -> list[dict]:
         check=False,
     )
     if result.returncode:
-        return []
+        lines = (result.stderr or result.stdout).strip().splitlines()
+        raise RuntimeError(lines[0] if lines else f"gh exited {result.returncode}")
     return sorted(json.loads(result.stdout or "[]"), key=lambda hit: hit["state"] != "open")
 
 
@@ -180,14 +185,17 @@ def report(model_id: str, terms: list[str], limit: int, repos: list[str]) -> str
     else:
         for repo in repos:
             for term in [model_id.split("/")[-1], *terms]:
-                hits = github_hits(repo, term, limit)
-                if hits:
-                    out += ["", f'### {repo}: "{term}"', ""]
-                    out += [
-                        f"- {h['state']}{' PR' if h['isPullRequest'] else ''} #{h['number']} "
-                        f"{h['title'][:100]} {h['url']}"
-                        for h in hits
-                    ]
+                out += ["", f'### {repo}: "{term}"', ""]
+                try:
+                    hits = github_hits(repo, term, limit)
+                except RuntimeError as e:
+                    out.append(f"Search failed, so nothing is known yet: {e}")
+                    continue
+                out += [
+                    f"- {h['state']}{' PR' if h['isPullRequest'] else ''} #{h['number']} "
+                    f"{h['title'][:100]} {h['url']}"
+                    for h in hits
+                ] or ["None found."]
     out += [
         "",
         "## Read by hand",
