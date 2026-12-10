@@ -4,8 +4,11 @@
 
 The URL and key come from the environment variables the profile's ingress names (default
 LLMDV_GATEWAY_URL and LLMDV_GATEWAY_KEY; `--key-env ''` for an ingress without auth). The output
-never contains the URL, its host or the key. Each phase prints what it measured and the
-declaration it bears on; `profiles/REFERENCE.md` is the authority on each field.
+never contains the URL, its host, the key or any host an error body names (a gateway's 5xx often
+names the backend it could not reach). Each phase prints what it measured and the declaration it
+bears on, and draws a conclusion only from requests that answered; `profiles/REFERENCE.md` is the
+authority on each field. The exit status is 1 when any request failed (5xx or no response), so a
+phase that measured nothing is never read as a result.
 
   efforts  each Chat `reasoning_effort` and the prompt it renders (Chat `prompt_logprobs`), each
            Responses effort and Messages thinking mode: the effort lists, `chat_quiet_efforts`,
@@ -112,6 +115,47 @@ def cache_reporting(status: int, body: dict) -> str | None:
     return None
 
 
+HOSTS = (
+    re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'\\,)]+", re.I),
+    re.compile(r"(?<![\w.-])(?:[a-z0-9-]+\.){2,}[a-z0-9-]+(?::\d+)?(?![\w-])", re.I),
+    re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"),
+    re.compile(r"(?<=\bhost )[^\s\"'\\,)]+", re.I),
+)
+
+
+def scrub_hosts(text: str) -> str:
+    """Replace URLs, dotted host names, IP addresses and the word after "host" with <host>.
+
+    A host has at least two dots, so `litellm.InternalServerError` stays readable while a backend's
+    `name.namespace.svc` does not.
+    """
+    for pattern in HOSTS:
+        text = pattern.sub("<host>", text)
+    return text
+
+
+def salt_verdict(row: dict[str, int | None]) -> str:
+    """What one API's salt row (cached tokens per request) says, or why it says nothing."""
+    if any(v is None for v in row.values()):
+        return "a request failed or reported no cached tokens: no conclusion"
+    if not row["A again"]:
+        return "the repeat read nothing: no cache to isolate, no conclusion"
+    if row["B"] == 0 and row["none"] == 0:
+        return "isolated: cold_max_ratio holds on this API"
+    if row["B"] >= row["A again"]:
+        return "B read what A again read: the salt never reached the engine on this API"
+    return "B read part of the prefix: partly isolated"
+
+
+def effect_verdict(low: list[int], high: list[int], ratio: float = 1.25) -> str:
+    """Whether high effort produced more output than low, from the samples that answered."""
+    if not low or not high:
+        return "no data: no conclusion"
+    if statistics.mean(high) >= ratio * statistics.mean(low):
+        return "high produces more output: the effort acts"
+    return "low and high alike: if the card says the effort is fixed, declare one Chat effort"
+
+
 def unique_text(words: int) -> str:
     tag = uuid.uuid4().hex[:8]
     return f"[{tag}] " + " ".join(f"w{tag}{i}" for i in range(words))
@@ -121,10 +165,12 @@ class Ingress:
     def __init__(self, url: str, key: str | None, model: str, timeout: int):
         self.url, self.key, self.model, self.timeout = url.rstrip("/"), key, model, timeout
         self.host = re.sub(r"^https?://", "", self.url).split("/")[0]
+        self.failures = 0
 
     def scrub(self, text) -> str:
         text = str(text).replace(self.url, "<url>").replace(self.host, "<host>")
-        return text.replace(self.key, "<key>") if self.key else text
+        text = text.replace(self.key, "<key>") if self.key else text
+        return scrub_hosts(text)
 
     def post(self, path: str, body: dict) -> tuple[int, dict]:
         headers = {"Content-Type": "application/json", "anthropic-version": "2023-06-01"}
@@ -138,13 +184,18 @@ class Ingress:
                 status, raw = response.status, response.read()
         except urllib.error.HTTPError as e:
             status, raw = e.code, e.read()
+        except (urllib.error.URLError, TimeoutError) as e:
+            self.failures += 1
+            return 0, {"_text": f"no response: {type(e).__name__}"}
+        if status >= 500:
+            self.failures += 1
         try:
             return status, json.loads(raw)
         except json.JSONDecodeError:
             return status, {"_text": raw[:200].decode(errors="replace")}
 
     def error(self, status: int, body: dict) -> str:
-        return "" if status == 200 else self.scrub(json.dumps(body)[:160])
+        return "" if status == 200 else self.scrub(json.dumps(body))[:160]
 
     def send(self, api: str, content: str, extra=None, max_tokens=16):
         """One request; returns (status, body, prompt tokens, cached tokens, output tokens)."""
@@ -203,6 +254,7 @@ def efforts(ing: Ingress) -> None:
         repr(base[-160:]) if base else "unreadable (no Chat logprobs)",
     )
     question = [{"role": "user", "content": "What is 17 times 23? Number only."}]
+    seen = []
     for effort in ("none", "minimal", "low", "medium", "high", "xhigh", "max", "not-an-effort"):
         body = {"model": ing.model, "max_tokens": 1024, "reasoning_effort": effort}
         status, data = ing.post(PATHS["chat"], dict(body, messages=question))
@@ -212,6 +264,7 @@ def efforts(ing: Ingress) -> None:
             reasons = message.get("reasoning_content") or message.get("reasoning")
             render = ing.rendered({"reasoning_effort": effort})
             note = f"reasoning {'yes' if reasons else 'no'}; {compare_prompts(base, render)}"
+        seen.append((status, note))
         say(f"  chat reasoning_effort={effort:13} {status} {note}")
     for effort in ("none", "minimal", "low", "medium", "high", "xhigh", "max"):
         body = {"model": ing.model, "input": "17*23? Number only.", "max_output_tokens": 1024}
@@ -226,10 +279,14 @@ def efforts(ing: Ingress) -> None:
         status, data, *_ = ing.send("messages", "17*23? Number only.", {"thinking": mode}, 4096)
         blocks = [b.get("type") for b in data.get("content", [])] if status == 200 else ""
         say(f"  messages thinking={mode['type']:9} {status} {blocks}{ing.error(status, data)}")
-    say(
-        "  every effort 200 with the same prompt: the effort is not rendered. Read the model card "
-        "and chat template before declaring several efforts, and run the effect phase."
-    )
+    known = [note for status, note in seen[:-1] if status == 200]
+    if len(known) < len(seen) - 1:
+        say("  not every Chat effort answered 200: no conclusion on effort rendering")
+    elif all(note.endswith("same prompt as no effort") for note in known):
+        say(
+            "  every effort 200 with the same prompt: the effort is not rendered. Read the model "
+            "card and chat template before declaring several efforts, and run the effect phase."
+        )
 
 
 def inputs(ing: Ingress) -> None:
@@ -262,13 +319,18 @@ def inputs(ing: Ingress) -> None:
         ),
         ("messages max_tokens 0", "messages", {"max_tokens": 0}),
     )
+    images = []
     for label, api, extra in probes:
         status, data, *_ = ing.send(api, "hi", extra, 64)
+        if label.endswith("image"):
+            images.append(status)
         say(f"  {label:28} {status} {ing.error(status, data)}")
     body = {"model": ing.model, "prompt": "def f(", "suffix": "return x", "max_tokens": 8}
     status, data = ing.post("/v1/completions", body)
     say(f"  {'completions suffix':28} {status} {ing.error(status, data)}")
-    say("  a 400 naming a text-only model: declare image_input and every image feature rejected")
+    if all(status == 400 for status in images):
+        say("  images answered 400: if the error names a text-only model, declare image_input and")
+        say("  every image feature rejected")
 
 
 def markup(ing: Ingress) -> None:
@@ -370,7 +432,7 @@ def cache(ing: Ingress) -> None:
 def salt(ing: Ingress) -> None:
     for api in ("chat", "messages", "responses"):
         text, a, b = unique_text(2500), uuid.uuid4().hex, uuid.uuid4().hex
-        row = []
+        row, cached_by = [], {}
         for label, extra in (
             ("A", {"cache_salt": a}),
             ("A again", {"cache_salt": a}),
@@ -380,11 +442,8 @@ def salt(ing: Ingress) -> None:
         ):
             status, _, _, cached, _ = ing.send(api, text, extra)
             row.append(f"{label}={cached if status == 200 else status}")
-        say(f"  {api:9}", "  ".join(row))
-    say(
-        "  isolated: B and none read 0. B reading what A again read: the salt never reached the "
-        "engine on that API"
-    )
+            cached_by[label] = cached if status == 200 else None
+        say(f"  {api:9}", "  ".join(row), "->", salt_verdict(cached_by))
 
 
 def effect(ing: Ingress) -> None:
@@ -398,16 +457,14 @@ def effect(ing: Ingress) -> None:
         ("messages output_config.effort", "messages", lambda e: {"output_config": {"effort": e}}),
     )
     for name, api, extra in cases:
-        means = {}
+        means, samples = {}, {}
         for effort in ("low", "high"):
             outputs = [ing.send(api, question, extra(effort), 16000)[4] for _ in range(4)]
-            numbers = [n for n in outputs if isinstance(n, int)]
+            numbers = samples[effort] = [n for n in outputs if isinstance(n, int)]
             means[effort] = f"{statistics.mean(numbers):.0f} {numbers}" if numbers else "no data"
         say(f"  {name:30} low {means['low']} | high {means['high']}")
-    say(
-        "  low and high alike, and the card says the effort is fixed: declare one Chat effort and "
-        "leave effort_effect out of messages_checks"
-    )
+        say(f"  {'':30} -> {effect_verdict(samples['low'], samples['high'])}")
+    say("  where low and high are alike on every API, leave effort_effect out of messages_checks")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -438,6 +495,7 @@ def main(argv: list[str] | None = None) -> int:
         "salt": salt,
         "effect": effect,
     }
+    failed = 0
     for phase in args.phases:
         models = [args.model]
         if args.control and phase in ("cache", "salt", "effect"):
@@ -447,9 +505,13 @@ def main(argv: list[str] | None = None) -> int:
             say(f"\n## {phase} | {model}")
             try:
                 run[phase](ingress)
-            except (OSError, ValueError, KeyError) as e:
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                ingress.failures += 1
                 say("  probe error:", ingress.scrub(repr(e))[:200])
-    return 0
+            if ingress.failures:
+                say(f"  {ingress.failures} request(s) failed: rerun this phase before declaring")
+            failed += ingress.failures
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
