@@ -132,3 +132,96 @@ def test_control_repeats_every_phase_named(probe, monkeypatch):
     monkeypatch.setattr(probe, "markup", lambda ingress: seen.append(ingress.model))
     probe.main(["--model", "m", "--control", "c", "markup"])
     assert seen == ["m", "c"]
+
+
+def test_scrub_removes_the_ingress_host_named_without_its_port(probe):
+    ingress = probe.Ingress("https://gw.example:8443", None, "m", 5)
+    text = ingress.scrub("upstream gw.example refused; GW.EXAMPLE:8443 down")
+    assert "gw.example" not in text.lower()
+
+
+def test_a_json_body_that_is_not_an_object_is_still_read(probe, monkeypatch):
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'["not", "an", "object"]'
+
+    monkeypatch.setattr(probe.urllib.request, "urlopen", lambda request, timeout: Response())
+    status, body = probe.Ingress("https://gw.example.test", None, "m", 5).send("chat", "hi")[:2]
+    assert status == 200 and isinstance(body, dict)
+
+
+def test_a_dropped_connection_mid_body_is_no_response(probe, monkeypatch):
+    def urlopen(request, timeout):
+        raise probe.http.client.IncompleteRead(b"")
+
+    monkeypatch.setattr(probe.urllib.request, "urlopen", urlopen)
+    ingress = probe.Ingress("https://gw.example.test", None, "m", 5)
+    assert ingress.post("/v1/messages", {})[0] == 0 and ingress.failures == 1
+
+
+def test_cache_reads_no_block_size_from_repeats_that_failed(probe, monkeypatch, capsys):
+    # The cached-tokens check passes, then every long prompt is refused as over the window.
+    replies = iter([(200, {"usage": {"prompt_tokens_details": {"cached_tokens": 0}}})])
+
+    def post(self, path, body):
+        return next(replies, (400, {"error": {"message": "prompt too long"}}))
+
+    monkeypatch.setattr(probe.Ingress, "post", post)
+    probe.cache(probe.Ingress("https://gw.example.test", None, "m", 5))
+    out = capsys.readouterr().out
+    assert "no block size" in out and "every sample fits" not in out
+
+
+def test_markup_prints_the_prompt_when_the_question_is_not_found(probe, monkeypatch, capsys):
+    monkeypatch.setattr(probe.Ingress, "rendered", lambda self, extra, messages: "<call>" * 60)
+    probe.markup(probe.Ingress("https://gw.example.test", None, "m", 5))
+    assert "<call>" in capsys.readouterr().out
+
+
+def test_salt_does_not_call_an_isolated_salt_partial(probe):
+    row = {"A": 0, "A again": 19456, "B": 0, "none": 512, "none again": 512}
+    assert "partly" not in probe.salt_verdict(row)
+    assert "cold_max_ratio holds" in probe.salt_verdict(row)
+
+
+def test_effect_does_not_call_an_inverted_effort_alike(probe):
+    assert "alike" not in probe.effect_verdict([400, 420, 390, 410], [200, 210, 190, 205])
+
+
+def test_an_unexpected_error_in_a_phase_is_scrubbed_and_fails(probe, monkeypatch, capsys):
+    monkeypatch.setenv("LLMDV_GATEWAY_URL", "https://gw.example.test")
+    monkeypatch.setenv("LLMDV_GATEWAY_KEY", "k")
+
+    def markup(ingress):
+        raise IndexError("no choices from gw.example.test")
+
+    monkeypatch.setattr(probe, "markup", markup)
+    assert probe.main(["--model", "m", "--control", "c", "markup"]) == 1
+    out = capsys.readouterr().out
+    assert out.count("probe error") == 2 and "gw.example.test" not in out
+
+
+def test_a_rate_limit_counts_as_a_failure(probe, monkeypatch):
+    ingress = probe.Ingress("https://gw.example.test", None, "m", 5)
+
+    def refuse(request, timeout):
+        raise probe.urllib.error.HTTPError(request.full_url, 429, "busy", {}, None)
+
+    monkeypatch.setattr(probe.urllib.request, "urlopen", refuse)
+    ingress.post("/v1/chat/completions", {})
+    assert ingress.failures == 1
+
+
+def test_a_rendered_prompt_is_scrubbed(probe, monkeypatch):
+    ingress = probe.Ingress("https://gw.example.test", None, "m", 5)
+    token = {"1": {"rank": 1, "decoded_token": "served by model-a.team-a.svc.cluster.local"}}
+    monkeypatch.setattr(ingress, "post", lambda path, body: (200, {"prompt_logprobs": [token]}))
+    assert "team-a" not in ingress.rendered()

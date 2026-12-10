@@ -7,14 +7,15 @@ LLMDV_GATEWAY_URL and LLMDV_GATEWAY_KEY; `--key-env ''` for an ingress without a
 never contains the URL, its host, the key or any host an error body names (a gateway's 5xx often
 names the backend it could not reach). Each phase prints what it measured and the declaration it
 bears on, and draws a conclusion only from requests that answered; `profiles/REFERENCE.md` is the
-authority on each field. The exit status is 1 when any request failed (5xx or no response), so a
-phase that measured nothing is never read as a result.
+authority on each field. The exit status is 1 when any request failed (5xx, 429 or no response),
+so a phase that measured nothing is never read as a result.
 
   efforts  each Chat `reasoning_effort` and the prompt it renders (Chat `prompt_logprobs`), each
            Responses effort and Messages thinking mode: the effort lists, `chat_quiet_efforts`,
            `effort_rendering`
   inputs   an image on Chat and Messages, Messages documents and search results, completions
-           `suffix`, `max_tokens` past the window: `image_input`, the `*_features` dispositions
+           `suffix`, `max_tokens` past the window: `error_status.image_input`, the `*_features`
+           dispositions
   markup   the rendered prompt of a history holding a tool call: `model.tools.markup`
   cache    block size and withheld blocks, cross-API rendering, setting pairs, tool-key order:
            `cache_reuse` (needs cached tokens in usage)
@@ -30,12 +31,14 @@ models do belongs to the ingress or the engine, not to the model under test.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
 import statistics
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -144,6 +147,8 @@ def salt_verdict(row: dict[str, int | None]) -> str:
         return "isolated: cold_max_ratio holds on this API"
     if row["B"] >= row["A again"]:
         return "B read what A again read: the salt never reached the engine on this API"
+    if row["B"] == 0:
+        return "B read nothing, so cold_max_ratio holds; the unsalted request read cached tokens"
     return "B read part of the prefix: partly isolated"
 
 
@@ -153,6 +158,8 @@ def effect_verdict(low: list[int], high: list[int], ratio: float = 1.25) -> str:
         return "no data: no conclusion"
     if statistics.mean(high) >= ratio * statistics.mean(low):
         return "high produces more output: the effort acts"
+    if statistics.mean(low) >= ratio * statistics.mean(high):
+        return "low produces more output than high: the effort order is inverted"
     return "low and high alike: if the card says the effort is fixed, declare one Chat effort"
 
 
@@ -164,11 +171,15 @@ def unique_text(words: int) -> str:
 class Ingress:
     def __init__(self, url: str, key: str | None, model: str, timeout: int):
         self.url, self.key, self.model, self.timeout = url.rstrip("/"), key, model, timeout
-        self.host = re.sub(r"^https?://", "", self.url).split("/")[0]
+        parts = urllib.parse.urlsplit(self.url)
+        # The netloc with its port, then the bare host name an error may name without one.
+        self.hosts = [h for h in (parts.netloc, parts.hostname) if h]
         self.failures = 0
 
     def scrub(self, text) -> str:
-        text = str(text).replace(self.url, "<url>").replace(self.host, "<host>")
+        text = re.sub(re.escape(self.url), "<url>", str(text), flags=re.I)
+        for host in self.hosts:
+            text = re.sub(re.escape(host), "<host>", text, flags=re.I)
         text = text.replace(self.key, "<key>") if self.key else text
         return scrub_hosts(text)
 
@@ -184,15 +195,20 @@ class Ingress:
                 status, raw = response.status, response.read()
         except urllib.error.HTTPError as e:
             status, raw = e.code, e.read()
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (OSError, http.client.HTTPException) as e:
+            # URLError, a timeout, or a connection dropped while the body was read.
             self.failures += 1
             return 0, {"_text": f"no response: {type(e).__name__}"}
-        if status >= 500:
+        if status >= 500 or status == 429:
+            # A rate limit measured nothing either.
             self.failures += 1
         try:
-            return status, json.loads(raw)
-        except json.JSONDecodeError:
-            return status, {"_text": raw[:200].decode(errors="replace")}
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return status, data
+        return status, {"_text": raw[:200].decode(errors="replace")}
 
     def error(self, status: int, body: dict) -> str:
         return "" if status == 200 else self.scrub(json.dumps(body))[:160]
@@ -244,7 +260,8 @@ class Ingress:
         logprobs = data.get("prompt_logprobs") or (data.get("choices") or [{}])[0].get(
             "prompt_logprobs"
         )
-        return rendered_text(logprobs) if status == 200 and logprobs else None
+        # Scrubbed: a gateway-injected system prompt can name a host too.
+        return self.scrub(rendered_text(logprobs)) if status == 200 and logprobs else None
 
 
 def efforts(ing: Ingress) -> None:
@@ -329,8 +346,8 @@ def inputs(ing: Ingress) -> None:
     status, data = ing.post("/v1/completions", body)
     say(f"  {'completions suffix':28} {status} {ing.error(status, data)}")
     if all(status == 400 for status in images):
-        say("  images answered 400: if the error names a text-only model, declare image_input and")
-        say("  every image feature rejected")
+        say("  images answered 400: if the error names a text-only model, declare")
+        say("  error_status.image_input: [400] and every image feature rejected")
 
 
 def markup(ing: Ingress) -> None:
@@ -353,7 +370,7 @@ def markup(ing: Ingress) -> None:
     if not text:
         say("  the rendered prompt is unreadable at this ingress (no Chat prompt_logprobs)")
         return
-    start = text.find("Weather in Paris?")
+    start = max(text.find("Weather in Paris?"), 0)
     say("  rendered call:", repr(text[start : start + 240]))
     say("  declare the strings around the call (its opening and closing markers) as tools.markup")
 
@@ -368,14 +385,18 @@ def cache(ing: Ingress) -> None:
     for words in (900, 1700, 2600, 3300, 4100, 5000):
         text = unique_text(words)
         ing.send("chat", text)
-        _, _, prompt, cached, _ = ing.send("chat", text)
-        samples.append((prompt, cached))
-        say(f"  prompt {prompt} cached {cached} on the repeat")
-    say(
-        "  (block_size, withheld_blocks) every sample fits:",
-        block_fits(samples),
-        "-> the largest block size",
-    )
+        status, data, prompt, cached, _ = ing.send("chat", text)
+        if status == 200 and isinstance(prompt, int) and isinstance(cached, int):
+            samples.append((prompt, cached))
+        say(f"  prompt {prompt} cached {cached} on the repeat {ing.error(status, data)}")
+    if samples:
+        say(
+            "  (block_size, withheld_blocks) every sample fits:",
+            block_fits(samples),
+            "-> the largest block size",
+        )
+    else:
+        say("  no repeat answered with cached tokens: no block size")
     for first, second in (
         ("chat", "messages"),
         ("chat", "responses"),
@@ -503,7 +524,7 @@ def main(argv: list[str] | None = None) -> int:
             say(f"\n## {phase} | {model}")
             try:
                 run[phase](ingress)
-            except (OSError, ValueError, KeyError, TypeError) as e:
+            except Exception as e:  # noqa: BLE001 -- an unscrubbed traceback could name a host
                 ingress.failures += 1
                 say("  probe error:", ingress.scrub(repr(e))[:200])
             if ingress.failures:
