@@ -225,7 +225,7 @@ FEATURE_KEYS = (
     "background", "context_management", "conversation", "include", "max_tool_calls",
     "moderation", "parallel_tool_calls", "prompt", "prompt_cache_key", "prompt_cache_options",
     "prompt_cache_retention", "reasoning", "safety_identifier", "service_tier", "text",
-    "top_p", "truncation", "user", "stream_options", "access_programs",
+    "top_p", "truncation", "user", "stream_options", "access_programs", "kv_transfer_params",
 )  # fmt: skip
 TOOL_CALL_ITEMS = {
     "web_search_preview": "web_search_call",
@@ -1219,6 +1219,7 @@ class FakeFleet:
         extra_response_headers: dict | None = None,
         extension_options: bool = False,
         extension_option_defect: str | None = None,
+        forwarded_prompt_ids: str | None = None,
         health_status: int = 200,
         empty_chat_stream: bool = False,
         render: bool = False,
@@ -1360,6 +1361,10 @@ class FakeFleet:
         self.extra_response_headers = extra_response_headers or {}
         self.extension_options = extension_options
         self.extension_option_defect = extension_option_defect
+        # What Chat does with kv_transfer_params.prompt_token_ids: "ignored" renders `messages`,
+        # "accepted" reads the ids as the prompt, "rejected" refuses with a 400; None leaves it
+        # to the ordinary handler.
+        self.forwarded_prompt_ids = forwarded_prompt_ids
         self.health_status = health_status
         self.empty_chat_stream = empty_chat_stream
 
@@ -2348,6 +2353,27 @@ class FakeFleet:
                     payload = {"input_tokens": count}
                     if fleet.count_tokens_response is not None:
                         payload = fleet.count_tokens_response
+                    return self._send(200, payload)
+
+                if fleet.forwarded_prompt_ids and path in ("/v1/chat/completions", "/v1/responses"):
+                    forwarded = (body.get("kv_transfer_params") or {}).get("prompt_token_ids")
+                    if forwarded is not None and fleet.forwarded_prompt_ids == "rejected":
+                        err = {
+                            "message": "kv_transfer_params.prompt_token_ids needs a KV connector",
+                            "type": "invalid_request_error",
+                            "param": "kv_transfer_params",
+                        }
+                        return self._send(400, {"error": err})
+                    payload = extension_option_payload(body, path, fleet.model, None)
+                    if forwarded is not None and fleet.forwarded_prompt_ids == "accepted":
+                        usage = payload["usage"]
+                        prompt, output = (
+                            ("input_tokens", "output_tokens")
+                            if path == "/v1/responses"
+                            else ("prompt_tokens", "completion_tokens")
+                        )
+                        usage[prompt] = len(forwarded)
+                        usage["total_tokens"] = len(forwarded) + usage[output]
                     return self._send(200, payload)
 
                 if fleet.extension_options and path in ("/v1/chat/completions", "/v1/responses"):

@@ -100,7 +100,7 @@ Expand a suite for its full scope and enabling declarations.
 <details>
 <summary>OpenAI Chat</summary>
 
-Basic, streaming, usage, reasoning, fields, choices, logprobs, answer budget.
+Basic, streaming, usage, reasoning, fields, choices, logprobs, answer budget, and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
 
 **Enabled by:** `chat_completions`; `chat_fields`, `chat_options`, `chat_reasoning_efforts`, `model.reasoning`.
 
@@ -120,7 +120,7 @@ Prompt-based completions, fields, limits, logprobs.
 <details>
 <summary>OpenAI Responses</summary>
 
-Basic, streaming, tools, options; stored responses and cancellation, or their clean refusal on a stateless stack.
+Basic, streaming, tools, options; stored responses and cancellation, or their clean refusal on a stateless stack; and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
 
 **Enabled by:** `responses`; `responses_options`, `responses_features`, `stateful_responses`, `background_responses` or `stateless_responses`, `responses_compact`, `responses_input_tokens`.
 
