@@ -10,6 +10,7 @@ Lookup for every `llmdv` command. For a first run, read [getting-started.md](get
 | `profile show <path>` | the resolved profile; `--test-sets` lists named subsets; `--yaml` exports standalone declarations with environment-variable names preserved; `--matrix` the surfaces it implies, `--setup` each ingress's setup commands, pods resolved live (the only profile command that reads a cluster; the commands never include a local kubeconfig path) |
 | `profile explain <path> [--field FIELD]` | offline effective values and source assignments; a field or block such as `ingresses[gateway].model` also includes library defaults; environment values are hidden |
 | `plan` | the cases `verify` would run and skip; sends nothing |
+| `preflight` | `verify`'s preflight alone: is this environment ready for a run? runs no case |
 | `verify` (`run`, `execute`) | run the cases against a deployed fleet |
 | `job` | one unattended run: verify, publish (even after a crash), notify |
 | `publish <run_dir>` | upload a run that `verify` did not publish itself |
@@ -45,6 +46,17 @@ compares each declared `model.max_model_len` with the one `GET /v1/models` repor
 exits `3` before any case runs, naming the profile field and the observed value. A deployment
 that omits its context window is recorded as unchecked, and the run continues. A 403, a 404 or
 an unreadable model list only warns; the declared API probes still run.
+
+**`llmdv preflight`** runs these checks alone and stops: the same report, and no case and no run
+directory. It takes `verify`'s `--profile`, `--ingress`, `--remote-output`, `--artifact-sink` and
+`--pod-logs`, and exits `0` when preflight is satisfied, `3` when it is not, and `2` for bad usage
+or an invalid profile. Use it to check a new gateway, key or model before a run, or, in a wrapper
+that runs `verify` and then `llmdv publish`, to check the destination's write access up front:
+
+```sh
+llmdv preflight --profile P --ingress gateway
+llmdv preflight --profile P --remote-output s3://bucket/prefix
+```
 
 **`--identity key=value`** (repeatable, `verify` and `job`) declares a configuration dimension
 (`accelerator`, `provider`, `llm_d_ref`, `trigger`, `flavor`) or a profile assertion (`guide`,
