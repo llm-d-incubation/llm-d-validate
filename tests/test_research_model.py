@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,73 @@ def test_a_failed_search_is_reported_apart_from_no_hits(research, monkeypatch):
     assert "Search failed" in renamed and "Invalid search query" in renamed
     assert "None found." in quiet.split("## Read by hand")[0]
     assert "Search failed" not in quiet
+
+
+def hub(research, monkeypatch, files: dict):
+    """Serve `files` (path to bytes, or an HTTP status) in place of the Hugging Face hub."""
+    import io
+    import urllib.error
+
+    def urlopen(request, timeout):
+        path = request.full_url.removeprefix(research.HUB + "/")
+        found = files.get(path, 404)
+        if isinstance(found, int):
+            raise urllib.error.HTTPError(request.full_url, found, "", {}, None)
+        return io.BytesIO(found)
+
+    monkeypatch.setattr(research.urllib.request, "urlopen", urlopen)
+
+
+def test_a_gated_model_reads_as_unread_not_as_absent(research, monkeypatch):
+    raw = "Org/Gated/raw/main/"
+    hub(
+        research,
+        monkeypatch,
+        {
+            "api/models/Org/Gated": b'{"gated": "manual", "siblings": []}',
+            "api/models/Org/Gated/discussions": b'{"discussions": []}',
+            **{raw + name: 401 for name in ("README.md", "chat_template.jinja", "config.json")},
+            **{raw + name: 401 for name in ("tokenizer_config.json", "generation_config.json")},
+        },
+    )
+    out = research.report("Org/Gated", [], 5, [])
+    assert "No chat template on the hub" not in out
+    assert "Could not read the chat template: HTTP 401" in out
+    assert "Could not read the card: HTTP 401" in out
+    assert "generation_config: could not read (HTTP 401" in out
+    assert "gated: manual" in out
+
+
+def test_a_missing_file_still_reads_as_absent(research, monkeypatch):
+    hub(research, monkeypatch, {"api/models/Org/Bare": b'{"siblings": []}'})
+    out = research.report("Org/Bare", [], 5, [])
+    assert "No chat template on the hub." in out and "No model card on the hub." in out
+    assert "generation_config: none" in out
+
+
+def test_named_templates_in_tokenizer_config_are_all_read(research, monkeypatch):
+    named = [
+        {"name": "default", "template": "{{ messages }}"},
+        {"name": "tool_use", "template": "{%- if tools is defined %}{{ tools }}{% endif %}"},
+    ]
+    config = json.dumps({"chat_template": named}).encode()
+    hub(research, monkeypatch, {"Org/Named/raw/main/tokenizer_config.json": config})
+    out = research.report("Org/Named", [], 5, [])
+    assert "from tokenizer_config.json (default, tool_use)" in out
+    assert "tested with `is defined`: tools" in out
+
+
+def test_a_processor_chat_template_json_is_read(research, monkeypatch):
+    template = json.dumps({"chat_template": "{%- if enable_thinking is defined %}{% endif %}"})
+    hub(research, monkeypatch, {"Org/Vision/raw/main/chat_template.json": template.encode()})
+    out = research.report("Org/Vision", [], 5, [])
+    assert "tested with `is defined`: enable_thinking" in out
+
+
+def test_a_missing_gh_is_a_failed_search(research, monkeypatch):
+    def run(*args, **kwargs):
+        raise FileNotFoundError("gh")
+
+    monkeypatch.setattr(research.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="gh did not run"):
+        research.github_hits("org/repo", "Model", 5)

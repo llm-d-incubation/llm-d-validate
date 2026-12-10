@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 from llmdv.profile import loader
+from llmdv.profile.errors import ProfileError
 
 SENTINELS = ("prompt_pins", "render_pins", "contract_baseline")
 EMPTY = (None, False, "", (), [], {})
@@ -53,10 +54,13 @@ def view(path: str, ingress_id: str) -> dict:
     profile = loader.load(path)
     ingress = next((i for i in profile.ingresses if i.id == ingress_id), None)
     if ingress is None:
-        sys.exit(f"{path}: no ingress {ingress_id!r}")
+        raise ProfileError(f"no ingress {ingress_id!r}")
     capabilities = plain(ingress.capabilities)
     model = plain(ingress.model)
-    model.update({f"tools.{k}": v for k, v in (model.pop("tools", None) or {}).items()})
+    # Nested blocks compare field by field: a whole block is never empty, so a reasoning parser
+    # the references set and the new profile does not would otherwise go unreported.
+    for block in ("reasoning", "tools"):
+        model.update({f"{block}.{k}": v for k, v in (model.pop(block, None) or {}).items()})
     failures = {
         json.dumps([k.check, sorted(k.cases), k.issue])
         for k in profile.known_failures
@@ -124,8 +128,15 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(__doc__)
         return 0 if args[:1] in (["-h"], ["--help"]) else 2
     new_path, ingress_id, *ref_paths = args
-    new = view(new_path, ingress_id)
-    refs = {Path(path).stem: view(path, ingress_id) for path in ref_paths}
+    views = {}
+    for path in (new_path, *ref_paths):
+        try:
+            views[path] = view(path, ingress_id)
+        except ProfileError as e:
+            sys.stderr.write(f"{path}: {e}\n")
+            return 2
+    new = views[new_path]
+    refs = {Path(path).stem: views[path] for path in ref_paths}
     header = f"# {new_path} at ingress {ingress_id}, against {len(refs)} references\n\n"
     sys.stdout.write(header + "\n".join(gaps(new, refs)) + "\n")
     return 0

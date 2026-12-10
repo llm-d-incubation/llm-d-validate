@@ -23,9 +23,10 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
    both in the profile's comments. This is the intent every later declaration answers to.
 2. Reuse the [closest profile](../../../profiles/README.md), or copy the minimal starter to a
    gitignored `*.local.yaml`. Declare only reachable ingresses. The starter is partial coverage.
-   Then run `profile_gaps.py <new> <ingress> <references>...`: everything it lists as copied from
-   one reference is unverified here, and everything the references declare that you do not is
-   declared from evidence or named as an exclusion.
+   Then run `python .agents/skills/writing-an-infra-profile/profile_gaps.py <new> <ingress> <references>...`
+   (with the venv active): everything it lists as copied from one reference is unverified here,
+   and everything the references declare that you do not is declared from evidence or named as
+   an exclusion.
 3. Before any live step, read [ENVIRONMENT.md](../../ENVIRONMENT.md), establish available access
    and load credentials without printing them. Never mutate the cluster. Run
    `llmdv preflight --profile <profile> --ingress <ingress>` to confirm the key, model and

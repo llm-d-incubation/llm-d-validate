@@ -67,3 +67,43 @@ def test_known_failures_every_reference_carries_are_expected_not_labelled(gaps):
     text = "\n".join(gaps.gaps(view(), refs))
     assert "`choice_index` (any case): BerriAI/litellm#47109" in text
     assert "stop_reason" not in text
+
+
+def profile(path: Path, reasoning: str = "", failures: str = "") -> str:
+    path.write_text(
+        "schema: llmdv.profile/1\n"
+        f"name: {path.stem}\n"
+        f"model: {{public_id: org/model{reasoning}}}\n"
+        "ingresses:\n"
+        "  - {id: gateway, kind: gateway, base_url: 'http://gateway.invalid'}\n"
+        "  - {id: router, kind: router, base_url: 'http://router.invalid'}\n"
+        f"{failures}"
+    )
+    return str(path)
+
+
+def test_a_reasoning_field_the_references_set_is_reported_field_by_field(gaps, tmp_path):
+    new = gaps.view(profile(tmp_path / "new.yaml"), "gateway")
+    ref = gaps.view(profile(tmp_path / "ref.yaml", ", reasoning: {parser: deepseek_r1}"), "gateway")
+    text = "\n".join(gaps.gaps(new, {"ref": ref}))
+    assert "`reasoning.parser`: set by 1/1 (ref)" in text
+
+
+def test_known_failures_are_scoped_to_the_ingress_with_their_case_lists(gaps, tmp_path):
+    failures = (
+        "known_failures:\n"
+        "  - {check: stop_reason, cases: [b.case, a.case], issue: org/repo#1, fix: org/repo#2}\n"
+        "  - {check: choice_index, ingress: router, issue: org/repo#3}\n"
+    )
+    ref = gaps.view(profile(tmp_path / "ref.yaml", failures=failures), "gateway")
+    text = "\n".join(gaps.gaps(gaps.view(profile(tmp_path / "new.yaml"), "gateway"), {"r": ref}))
+    assert "`stop_reason` a.case, b.case: org/repo#1" in text
+    assert "choice_index" not in text
+
+
+def test_a_profile_that_does_not_load_exits_2_naming_the_file(gaps, tmp_path, capsys):
+    new = profile(tmp_path / "new.yaml")
+    assert gaps.main([new, "gateway", str(tmp_path / "missing.yaml")]) == 2
+    assert gaps.main([new, "absent", new]) == 2
+    err = capsys.readouterr().err
+    assert "missing.yaml" in err and "no ingress 'absent'" in err
