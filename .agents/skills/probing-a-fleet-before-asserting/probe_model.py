@@ -23,7 +23,7 @@ phase that measured nothing is never read as a result.
   effect   whether low and high effort change output size, 4 samples each:
            `messages_checks: [effort_effect]`, `openai_chat.reasoning_effort_order`. Slow.
 
-`--control ID` repeats cache, salt and effect on a second model behind the same ingress: what both
+`--control ID` repeats every named phase on a second model behind the same ingress: what both
 models do belongs to the ingress or the engine, not to the model under test.
 """
 
@@ -497,9 +497,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     failed = 0
     for phase in args.phases:
-        models = [args.model]
-        if args.control and phase in ("cache", "salt", "effect"):
-            models.append(args.control)
+        models = [args.model, args.control] if args.control else [args.model]
         for model in models:
             ingress = Ingress(url, key, model, args.timeout)
             say(f"\n## {phase} | {model}")

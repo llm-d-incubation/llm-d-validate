@@ -123,3 +123,12 @@ def test_a_phase_whose_requests_all_fail_exits_nonzero(probe, monkeypatch, capsy
     assert "isolated" not in out and "declare image_input" not in out
     assert "a.b.svc" not in out
     assert "rerun this phase" in out
+
+
+def test_control_repeats_every_phase_named(probe, monkeypatch):
+    monkeypatch.setenv("LLMDV_GATEWAY_URL", "https://gw.example.test")
+    monkeypatch.setenv("LLMDV_GATEWAY_KEY", "k")
+    seen = []
+    monkeypatch.setattr(probe, "markup", lambda ingress: seen.append(ingress.model))
+    probe.main(["--model", "m", "--control", "c", "markup"])
+    assert seen == ["m", "c"]
