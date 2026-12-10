@@ -232,7 +232,9 @@ do. Read them first, and write the answers down before the first declaration:
 | Parsers, frontend, speculative decoding, routing | the engine's guide for the model (a vLLM recipe, the SGLang cookbook), its day-0 post, then the deployment's own flags |
 | Cached tokens in usage? | the engine flags (on vLLM, `--enable-prompt-tokens-details`) |
 
-`research_model.py` in the writing-an-infra-profile skill collects all of these. Where sources
+`research_model.py` in the writing-an-infra-profile skill collects the card, chat template and
+configs, and lists the engine guides to read by hand; the deployment's flags come from whoever
+runs it. Where sources
 disagree, the card and the chat template win over cookbooks and third-party guides, and a
 measurement wins over all of them for what the deployment does today. Record the disagreement.
 
@@ -269,8 +271,8 @@ probing-a-fleet-before-asserting skill takes each of these):
 | A prefix cached on one API is read whole on another | those APIs in `render_equivalent` |
 | Two settings share the whole prefix | that pair in `equivalent_settings` |
 | Tool schema keys render in the order sent | `canonical_tool_keys: false` |
-| A salted repeat reads nothing on an API | `cold_max_ratio` with `cache_salt` in `extension_options` |
-| A different salt reads the same cache on an API, and on the control model too | keep the declaration; the ingress drops the salt (see GROUND-TRUTH) |
+| A salted repeat reads nothing on an API | `cache_salt` in `extension_options`, with `block_size` (a salted read must be zero) or `cold_max_ratio` |
+| A different salt reads the same cache on an API, and on the control model too | keep the declaration; the salt is lost before the cache, at the ingress or an engine front end, so report it once ([GROUND-TRUTH](../.agents/GROUND-TRUTH.md)) |
 
 ## Validate, plan, verify
 

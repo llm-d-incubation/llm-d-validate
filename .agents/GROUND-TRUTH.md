@@ -190,9 +190,10 @@ other two need another instrument, such as a render route. See
 on Chat, but on Messages and Responses a repeat reads the same cached prefix under any salt, or
 none, so the salt never reaches the prefix cache on those two APIs. Whether LiteLLM or vLLM's
 Anthropic and Responses front ends drop it was not isolated (it needs an engine ingress). *Keep
-`cold_max_ratio` declared; the Messages and Responses salt cases failing is a finding for every
-model behind such a gateway, not a per-model deviation.* Check a second model before reading
-a salt failure as the new model's: `probe_model.py salt --control <model>`.
+the salt probe declared (`cache_salt` in `extension_options`, with `block_size` or
+`cold_max_ratio`); the Messages and Responses salt cases failing is a finding about the stack,
+not a per-model deviation.* Check a second model before reading a salt failure as the new
+model's: `probe_model.py --model <model> --control <other model> salt`.
 
 ## The proxy layer
 
