@@ -23,7 +23,8 @@ through writing one; every field is in [REFERENCE.md](../profiles/REFERENCE.md).
    `capabilities` it supports, as a correct stack behaves
    ([declare intended behaviour](#declare-intended-behaviour)).
 7. **Check it offline** with `llmdv profile validate`, inspect overrides with
-   `llmdv profile explain`, and preview what runs with `llmdv plan`.
+   `llmdv profile explain`, and preview what runs with `llmdv plan`. Then `llmdv preflight`
+   confirms the key, model and context window answer, without running a case.
 8. **Run the declarations first** with `llmdv verify --full-suite -m contract`, then the full
    suite, and triage it before calling the profile done
    ([validate, plan, verify](#validate-plan-verify)).
@@ -244,7 +245,7 @@ list. Then search those repositories for the model and its parser name (`researc
 --repo`), and note each issue that bears on a case family in the profile:
 the issue, what it breaks, and which cases should fail. These are predictions. A
 [`known_failures`](../profiles/REFERENCE.md#known_failures) entry needs the check and case from a
-run that showed the failure.
+run that showed the failure, with the upstream `issue` and, once one exists, its `fix`.
 
 **Intent beats a contradiction you can see.** When a source says a feature does not exist (a
 fixed effort, no image input), declare that, so the cases that assume it skip. Declaring the
@@ -276,6 +277,7 @@ probing-a-fleet-before-asserting skill takes each of these):
 ```sh
 llmdv profile validate "$P"           # offline: schema and consistency
 llmdv plan --profile "$P"             # offline: what runs, what skips
+llmdv preflight --profile "$P"        # live: key, model and context window; no case runs
 llmdv verify --profile "$P" --full-suite -m contract   # the declarations, live
 llmdv verify --profile "$P"             # the default coverage
 ```

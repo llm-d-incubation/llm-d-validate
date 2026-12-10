@@ -27,7 +27,9 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
    one reference is unverified here, and everything the references declare that you do not is
    declared from evidence or named as an exclusion.
 3. Before any live step, read [ENVIRONMENT.md](../../ENVIRONMENT.md), establish available access
-   and load credentials without printing them. Never mutate the cluster.
+   and load credentials without printing them. Never mutate the cluster. Run
+   `llmdv preflight --profile <profile> --ingress <ingress>` to confirm the key, model and
+   context window answer before probing; it runs no case and exits `3` on an environment gap.
 4. Measure deployment facts and confirm layer identities with read-only evidence. Follow
    [the probing skill](../probing-a-fleet-before-asserting/SKILL.md) and its `probe_model.py`
    before asserting live behavior. Repeat any surprise on a second model behind the same ingress
@@ -43,7 +45,8 @@ in [REFERENCE.md](../../../profiles/REFERENCE.md). This checklist retains agent 
    Never invent measured values; keep unseeded status visible until evidence exists.
 8. Keep failures for triage. Change a behavior expectation only after a recorded decision.
    Known-failure labels never turn a failure into a pass. A predicted upstream issue becomes a
-   label only when the run shows it, with that run's check and cases.
+   label only when the run shows it, with that run's check and cases, and its `issue` and `fix`
+   (the vLLM `kv_transfer_params` entries in `profiles/llm-d/parts/engines/vllm.yaml` are the shape).
 9. Keep committed profiles, comments, issues and PRs free of cluster-identifying details.
    Update the folder README and generated selection section with the profile.
 
