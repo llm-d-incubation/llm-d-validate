@@ -53,17 +53,33 @@ def load_all(root: Path = ROOT) -> tuple[dict, dict, list[dict]]:
 
 
 def shape_params(loads: dict, name: str) -> dict:
-    shape = loads[name]
-    base = shape_params(loads, shape["extends"]) if "extends" in shape else {}
-    return base | (shape.get("params") or {})
+    """A shape's parameters over those of the shapes it extends.
+
+    Raises ValueError when the chain names a shape not in loads.yaml or comes back to a shape
+    already in it.
+    """
+    chain: list[str] = []
+    while name is not None:
+        if name in chain:
+            raise ValueError(f"extends cycle {' -> '.join([*chain, name])}")
+        if name not in loads:
+            raise ValueError(f"extends unknown shape {name}")
+        chain.append(name)
+        name = loads[name].get("extends")
+    params: dict = {}
+    for link in reversed(chain):
+        params |= loads[link].get("params") or {}
+    return params
 
 
 def check(suite: dict, loads: dict, families: list[dict]) -> tuple[list[str], dict[str, dict]]:
     """Every problem in the catalog, each with its file and card, and the cards by id."""
     errors = []
-    for name, shape in loads.items():
-        if shape.get("extends") and shape["extends"] not in loads:
-            errors.append(f"loads.yaml {name}: extends unknown shape {shape['extends']}")
+    for name in loads:
+        try:
+            shape_params(loads, name)
+        except ValueError as error:
+            errors.append(f"loads.yaml {name}: {error}")
     all_ids = {c.get("id") for f in families for c in f.get("cards", [])}
     for sname, sel in suite["suites"].items():
         for i in sel.get("ids", []):
@@ -135,7 +151,11 @@ def _check_load(at: str, load, loads: dict) -> list[str]:
         return []
     if not isinstance(load, dict) or load.get("shape") not in loads:
         return [f"{at}: load must be null or name a shape in loads.yaml"]
-    params, errors = shape_params(loads, load["shape"]), []
+    try:
+        params = shape_params(loads, load["shape"])
+    except ValueError:
+        return []  # the shape's own error, from loads.yaml, says what is wrong
+    errors = []
     for key, value in load.items():
         if key == "shape":
             continue
