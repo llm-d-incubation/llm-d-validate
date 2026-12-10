@@ -662,6 +662,7 @@ CONTRACT_TYPES = ("string", "integer", "number", "boolean", "null", "object", "a
 # `capabilities.responses_features`. Wire shapes live in `surfaces/responses_features.py`.
 RESPONSES_FEATURES = (
     "temperature",
+    "kv_transfer_prompt_token_ids",
     "top_p",
     "max_tool_calls",
     "parallel_tool_calls",

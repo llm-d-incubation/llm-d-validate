@@ -120,7 +120,7 @@ Prompt-based completions, fields, limits, logprobs.
 <details>
 <summary>OpenAI Responses</summary>
 
-Basic, streaming, tools, options; stored responses and cancellation, or their clean refusal on a stateless stack.
+Basic, streaming, tools, options; stored responses and cancellation, or their clean refusal on a stateless stack; and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
 
 **Enabled by:** `responses`; `responses_options`, `responses_features`, `stateful_responses`, `background_responses` or `stateless_responses`, `responses_compact`, `responses_input_tokens`.
 

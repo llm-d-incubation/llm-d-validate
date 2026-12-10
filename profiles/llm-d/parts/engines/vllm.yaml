@@ -100,14 +100,21 @@ capabilities:
   extension_options: [return_token_ids, min_tokens, ignore_eos, truncate_prompt_tokens, include_stop_str_in_output, continue_final_message, echo, continuous_usage_stats, structured_outputs, guided_choice, return_tokens_as_token_ids, prompt_logprobs, allowed_token_ids, bad_words, logit_bias, enable_thinking, include_reasoning, stop_reason, cache_salt, chat_template_kwargs]
 
 # vLLM releases before vllm-project/vllm#62333 run prompt token ids a client forwards in
-# kv_transfer_params as the prompt on a server with no KV connector (prompt_source), or, with the
-# interim fix, refuse the request with a 400 (field_status). No release carries the fix yet.
+# kv_transfer_params as the prompt, on Chat and Responses, on a server with no KV connector
+# (prompt_source), or, with the interim fix, refuse the request with a 400 (field_status, or http_status on the Responses
+# feature probe). No release carries the fix yet.
 known_failures:
 - check: prompt_source
-  cases: [openai_chat.forwarded_prompt_ids]
+  cases: ['openai_*.forwarded_prompt_ids']
   issue: vllm-project/vllm#62307
   fix: vllm-project/vllm#62333
 - check: field_status
-  cases: [openai_chat.forwarded_prompt_ids, 'openai_chat.request_field[kv_transfer_prompt_token_ids]']
+  cases:
+  - 'openai_*.forwarded_prompt_ids'
+  - 'openai_chat.request_field[kv_transfer_prompt_token_ids]'
+  issue: vllm-project/vllm#62307
+  fix: vllm-project/vllm#62333
+- check: http_status
+  cases: ['openai_responses.request_feature[kv_transfer_prompt_token_ids]']
   issue: vllm-project/vllm#62307
   fix: vllm-project/vllm#62333

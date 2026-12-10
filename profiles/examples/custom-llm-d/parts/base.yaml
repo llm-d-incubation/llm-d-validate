@@ -191,6 +191,7 @@ capabilities:
     image_generation: ignored
     include_tool_outputs: accepted
     include_web_search_sources: accepted
+    kv_transfer_prompt_token_ids: ignored
     local_shell: ignored
     max_tool_calls: accepted
     mcp: ignored

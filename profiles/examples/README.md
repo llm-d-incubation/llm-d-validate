@@ -62,7 +62,7 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 13 | 13 | 0 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1082 | 540 | 542 |
+| Full library | 1084 | 542 | 542 |
 
 Planned skips by class:
 
@@ -79,13 +79,13 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 13 | 7 | 6 |
 | Smoke | 9 | 3 | 6 |
-| Full library | 1082 | 219 | 863 |
+| Full library | 1084 | 219 | 865 |
 
 Planned skips by class:
 
 - **Default:** 6 `undeclared`.
 - **Smoke:** 6 `undeclared`.
-- **Full library:** 863 `undeclared`.
+- **Full library:** 865 `undeclared`.
 
 </details>
 
@@ -98,13 +98,13 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 13 | 5 | 8 |
 | Smoke | 9 | 3 | 6 |
-| Full library | 1082 | 217 | 865 |
+| Full library | 1084 | 217 | 867 |
 
 Planned skips by class:
 
 - **Default:** 2 `unclassified`, 6 `undeclared`.
 - **Smoke:** 6 `undeclared`.
-- **Full library:** 2 `unclassified`, 863 `undeclared`.
+- **Full library:** 2 `unclassified`, 865 `undeclared`.
 
 </details>
 
@@ -117,13 +117,13 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 53 | 43 | 10 |
 | Smoke | 27 | 17 | 10 |
-| Full library | 3240 | 1508 | 1732 |
+| Full library | 3246 | 1508 | 1738 |
 
 Planned skips by class:
 
 - **Default:** 10 `undeclared`.
 - **Smoke:** 10 `undeclared`.
-- **Full library:** 1732 `undeclared`.
+- **Full library:** 1738 `undeclared`.
 
 </details>
 
@@ -136,7 +136,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 34 | 34 | 0 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2162 | 1126 | 1036 |
+| Full library | 2166 | 1130 | 1036 |
 
 Planned skips by class:
 
@@ -153,7 +153,7 @@ Planned skips by class:
 | --- | ---: | ---: | ---: |
 | Default | 34 | 34 | 0 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2162 | 1126 | 1036 |
+| Full library | 2166 | 1130 | 1036 |
 
 Planned skips by class:
 

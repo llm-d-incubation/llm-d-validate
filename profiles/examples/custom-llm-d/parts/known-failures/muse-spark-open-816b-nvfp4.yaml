@@ -226,10 +226,16 @@ known_failures:
   issue: vllm-project/vllm#58700
   fix: vllm-project/vllm#58700
 - check: prompt_source
-  cases: [openai_chat.forwarded_prompt_ids]
+  cases: ['openai_*.forwarded_prompt_ids']
   issue: vllm-project/vllm#62307
   fix: vllm-project/vllm#62333
 - check: field_status
-  cases: [openai_chat.forwarded_prompt_ids, 'openai_chat.request_field[kv_transfer_prompt_token_ids]']
+  cases:
+  - 'openai_*.forwarded_prompt_ids'
+  - 'openai_chat.request_field[kv_transfer_prompt_token_ids]'
+  issue: vllm-project/vllm#62307
+  fix: vllm-project/vllm#62333
+- check: http_status
+  cases: ['openai_responses.request_feature[kv_transfer_prompt_token_ids]']
   issue: vllm-project/vllm#62307
   fix: vllm-project/vllm#62333

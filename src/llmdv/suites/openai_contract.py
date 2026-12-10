@@ -1,4 +1,4 @@
-"""Helpers shared by the spec-derived Chat and Completions contract cases."""
+"""Helpers shared by the spec-derived Chat, Completions and Responses contract cases."""
 
 from __future__ import annotations
 
@@ -153,3 +153,62 @@ def field_probe(
         [surface.parse_chunk(event.json()) for event in transcript.data_events]
     )
     check_completion(completion, surface, model)
+
+
+# How many more ids are forwarded than the request renders to, so the two counts never meet.
+FORWARDED_EXTRA = 48
+
+
+def forwarded_ids(count: int) -> list[int]:
+    # Any ids work: the oracle is how many prompt tokens the engine reads, not what they decode to.
+    return [1000 + i % 4 for i in range(count)]
+
+
+def check_forwarded_prompt_ids(
+    client: RecordingClient,
+    surface: Surface,
+    model: Model,
+    ingress: Ingress,
+    name: str,
+    disposition: str | None,
+    refusal_case: str,
+) -> None:
+    """The engine reads the rendered request or the forwarded ids, as declared, never the other.
+
+    `name` is the declaration's key and `refusal_case` the case that checks a `rejected` one.
+    """
+    if disposition is None:
+        pytest.skip(f"[undeclared] ingress {ingress.id!r} declares no disposition for {name}")
+    if disposition == "rejected":
+        pytest.skip(
+            f"[undeclared] ingress {ingress.id!r} declares {name} rejected, so no prompt is "
+            f"read; {refusal_case} checks the refusal"
+        )
+    budget = budget_for(model)
+    control = check_basic_completion(
+        client.post(surface.path, json_body=surface.minimal_body(model.public_id, budget)),
+        surface,
+        model,
+        ingress,
+    )
+    rendered = control.usage.prompt_tokens
+    forwarded = forwarded_ids(rendered + FORWARDED_EXTRA)
+    body = {
+        **surface.minimal_body(model.public_id, budget),
+        "kv_transfer_params": {"prompt_token_ids": forwarded},
+    }
+    exchange = client.post(surface.path, json_body=body)
+    assert_field_status(exchange, surface, ingress, name, disposition)
+    # Forwarded ids need not decode to anything the model answers, so output is not required.
+    completion = check_generation(exchange, surface, model, ingress)
+    expected = rendered if disposition == "ignored" else len(forwarded)
+    source = "the rendered request" if disposition == "ignored" else "the forwarded ids"
+    observed = {
+        "prompt_tokens": completion.usage.prompt_tokens,
+        "rendered": rendered,
+        "forwarded": len(forwarded),
+    }
+    wanted = f"{expected} prompt tokens, from {source}"
+    if completion.usage.prompt_tokens != expected:
+        fail("prompt_source", observed, wanted)
+    journal.record("prompt_source", observed, wanted, ok=True)

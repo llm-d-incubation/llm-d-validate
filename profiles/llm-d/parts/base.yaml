@@ -196,6 +196,8 @@ capabilities:
     input_file: accepted
     input_image: accepted
     item_reference: ignored
+    # INTENT: as for chat_fields.kv_transfer_prompt_token_ids above.
+    kv_transfer_prompt_token_ids: ignored
     local_shell: ignored
     max_tool_calls: accepted
     mcp: ignored

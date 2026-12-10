@@ -145,7 +145,7 @@ The default is also `--all-test-sets` for these profiles.
 | --- | ---: | ---: | ---: |
 | Default | 119 | 107 | 12 |
 | Smoke | 9 | 9 | 0 |
-| Full library | 1098 | 686 | 412 |
+| Full library | 1100 | 688 | 412 |
 
 Planned skips by class:
 

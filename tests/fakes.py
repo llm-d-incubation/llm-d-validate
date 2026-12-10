@@ -225,7 +225,7 @@ FEATURE_KEYS = (
     "background", "context_management", "conversation", "include", "max_tool_calls",
     "moderation", "parallel_tool_calls", "prompt", "prompt_cache_key", "prompt_cache_options",
     "prompt_cache_retention", "reasoning", "safety_identifier", "service_tier", "text",
-    "top_p", "truncation", "user", "stream_options", "access_programs",
+    "top_p", "truncation", "user", "stream_options", "access_programs", "kv_transfer_params",
 )  # fmt: skip
 TOOL_CALL_ITEMS = {
     "web_search_preview": "web_search_call",
@@ -2355,7 +2355,7 @@ class FakeFleet:
                         payload = fleet.count_tokens_response
                     return self._send(200, payload)
 
-                if fleet.forwarded_prompt_ids and path == "/v1/chat/completions":
+                if fleet.forwarded_prompt_ids and path in ("/v1/chat/completions", "/v1/responses"):
                     forwarded = (body.get("kv_transfer_params") or {}).get("prompt_token_ids")
                     if forwarded is not None and fleet.forwarded_prompt_ids == "rejected":
                         err = {
@@ -2367,8 +2367,13 @@ class FakeFleet:
                     payload = extension_option_payload(body, path, fleet.model, None)
                     if forwarded is not None and fleet.forwarded_prompt_ids == "accepted":
                         usage = payload["usage"]
-                        usage["prompt_tokens"] = len(forwarded)
-                        usage["total_tokens"] = len(forwarded) + usage["completion_tokens"]
+                        prompt, output = (
+                            ("input_tokens", "output_tokens")
+                            if path == "/v1/responses"
+                            else ("prompt_tokens", "completion_tokens")
+                        )
+                        usage[prompt] = len(forwarded)
+                        usage["total_tokens"] = len(forwarded) + usage[output]
                     return self._send(200, payload)
 
                 if fleet.extension_options and path in ("/v1/chat/completions", "/v1/responses"):

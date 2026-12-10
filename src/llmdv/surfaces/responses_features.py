@@ -68,6 +68,11 @@ _FILE = "data:text/plain;base64," + base64.b64encode(FILE_TEXT.encode()).decode(
 
 FEATURES: dict[str, Feature] = {
     "temperature": _echoed("temperature", 0.5),
+    # vLLM reuses these ids as the prompt only where it is configured to; see
+    # suites/openai_responses/test_forwarded_prompt_ids.py for the effect.
+    "kv_transfer_prompt_token_ids": Feature(
+        lambda _: {"kv_transfer_params": {"prompt_token_ids": [1000, 1001, 1002, 1003]}}
+    ),
     # Sent with a sampling temperature: at the minimal body's temperature 0 decoding is greedy,
     # and the engine reports the top_p it applied, 1.0 (vLLM's SamplingParams).
     "top_p": Feature(
