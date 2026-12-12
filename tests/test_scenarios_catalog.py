@@ -4,6 +4,7 @@ skips with a reason, and CATALOG.md is in step with the cards."""
 from __future__ import annotations
 
 import copy
+import shutil
 
 import pytest
 
@@ -84,6 +85,32 @@ def test_relative_load_values_accepted(parts):
     load = {"shape": "sweep", "levels": ["0.5x saturation", 8], "minutes": "until-done"}
     errs = errors_after(parts, lambda s, ld, f: card(f, "RT-01").__setitem__("load", load))
     assert errs == []
+
+
+@pytest.mark.parametrize(
+    "shape,extends,expect",
+    [
+        ("priority-mix", "no-such-shape", "priority-mix: extends unknown shape no-such-shape"),
+        ("agentic-sessions", "priority-mix", "extends cycle agentic-sessions -> priority-mix -> "),
+        ("chat-short", "chat-short", "chat-short: extends cycle chat-short -> chat-short"),
+    ],
+)
+def test_broken_extends_is_reported_not_raised(parts, shape, extends, expect):
+    errs = errors_after(parts, lambda s, ld, f: ld[shape].__setitem__("extends", extends))
+    assert any(expect in e for e in errs), errs
+
+
+def test_main_reports_a_broken_extends_and_leaves_catalog_md(tmp_path, capsys):
+    root = tmp_path / "scenarios"
+    shutil.copytree(catalog.ROOT, root)
+    loads = root / "loads.yaml"
+    loads.write_text(
+        loads.read_text().replace("extends: agentic-sessions", "extends: no-such-shape", 1)
+    )
+    before = (root / "CATALOG.md").read_text()
+    assert catalog.main(root) == 2
+    assert "extends unknown shape no-such-shape" in capsys.readouterr().err
+    assert (root / "CATALOG.md").read_text() == before
 
 
 def test_select_skips_by_capability_tier_runner_host_and_budget(parts):
