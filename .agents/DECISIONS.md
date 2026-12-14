@@ -253,16 +253,23 @@ fixtures without duplicating preflight requests. The metrics stage stays exclusi
 shared counter can move in response to another case. A query scoped to a request ID could
 qualify for a narrower policy after individual review.
 
-Baseline inventory at `9399f8654df6d4d7114f73e81a8c08dccfcd3e4d`, using
+Inventory at `f960806`, after every case ID was reviewed against the requests of all its
+variants, using
 `llmdv plan --profile profiles/examples/example-two-ingress.yaml --ingress vllm,router --full-suite --json`:
 
 | Stage | Selected | Would run | Planned skips |
 |---|---:|---:|---:|
 | Contract and discovery | 36 | 36 | 0 |
-| Eligible | 514 | 306 | 208 |
-| Exclusive | 1,599 | 780 | 819 |
+| Eligible | 1,518 | 836 | 682 |
+| Exclusive | 603 | 250 | 353 |
 | Final log scan | 1 | 0 | 1 |
-| Total | 2,150 | 1,122 | 1,028 |
+| Total | 2,158 | 1,122 | 1,036 |
+
+The first inventory held 156 case IDs exclusive until each was reviewed, which left 306
+variants eligible. Serial GLM-5.3 runs of about an hour showed why that mattered: the
+eligible cases were 17% of the wall time, so no width could save more than about ten
+minutes. After the review they are about half of it. What remains exclusive is dominated by
+the long-context and cache suites, which run alone for the reasons their groups give.
 
 The plan now includes `stage` and `stage_reason` for recounting this inventory.
 A completed serial sample on `FakeFleet(delay_s=0.2)` selected the four
