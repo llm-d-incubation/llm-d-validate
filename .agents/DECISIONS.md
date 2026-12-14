@@ -253,17 +253,17 @@ fixtures without duplicating preflight requests. The metrics stage stays exclusi
 shared counter can move in response to another case. A query scoped to a request ID could
 qualify for a narrower policy after individual review.
 
-Inventory at `f960806`, after every case ID was reviewed against the requests of all its
+Inventory at `0f73ae9`, after every case ID was reviewed against the requests of all its
 variants, using
 `llmdv plan --profile profiles/examples/example-two-ingress.yaml --ingress vllm,router --full-suite --json`:
 
 | Stage | Selected | Would run | Planned skips |
 |---|---:|---:|---:|
 | Contract and discovery | 36 | 36 | 0 |
-| Eligible | 1,518 | 836 | 682 |
+| Eligible | 1,526 | 844 | 682 |
 | Exclusive | 603 | 250 | 353 |
 | Final log scan | 1 | 0 | 1 |
-| Total | 2,158 | 1,122 | 1,036 |
+| Total | 2,166 | 1,130 | 1,036 |
 
 The first inventory held 156 case IDs exclusive until each was reviewed, which left 306
 variants eligible. Serial GLM-5.3 runs of about an hour showed why that mattered: the

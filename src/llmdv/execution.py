@@ -58,13 +58,14 @@ GROUPS = (
             "openai_chat": (
                 "allowed_tokens answer_budget bad_words basic_non_streaming "
                 "basic_parses_with_openai_sdk configured_reasoning constrained_choice "
-                "content_parts continue_final_message continuous_usage developer_role logit_bias "
-                "logprobs_per_token multiple_choices null_optional_fields number_fidelity "
-                "output_logprobs prompt_logprobs reasoning_cut_by_length reasoning_effort "
-                "reasoning_hidden reasoning_history request_field response_fields "
-                "sdk_parse_structured single_token stop_reason stop_sequence stream_chunk_fields "
-                "streamed_tool_loop streaming_include_usage streaming_sse structured_key_order "
-                "thinking_off token_limit tokens_as_ids unicode_round_trip"
+                "content_parts continue_final_message continuous_usage developer_role "
+                "forwarded_prompt_ids logit_bias logprobs_per_token multiple_choices "
+                "null_optional_fields number_fidelity output_logprobs prompt_logprobs "
+                "reasoning_cut_by_length reasoning_effort reasoning_hidden reasoning_history "
+                "request_field response_fields sdk_parse_structured single_token stop_reason "
+                "stop_sequence stream_chunk_fields streamed_tool_loop streaming_include_usage "
+                "streaming_sse structured_key_order thinking_off token_limit tokens_as_ids "
+                "unicode_round_trip"
             ),
             "openai_completions": (
                 "basic_non_streaming basic_parses_with_openai_sdk echo echo_logprobs logprobs "
@@ -74,9 +75,10 @@ GROUPS = (
             ),
             "openai_responses": (
                 "agent_request basic_non_streaming compact compact_replay completed_at "
-                "encrypted_replay field_option function_output incomplete input_items "
-                "input_tokens instructions output_replay reasoning_effort request_feature "
-                "response_object sdk_parse stream_logprobs streamed_tool_loop streaming_sse"
+                "encrypted_replay field_option forwarded_prompt_ids function_output incomplete "
+                "input_items input_tokens instructions output_replay reasoning_effort "
+                "request_feature response_object sdk_parse stream_logprobs streamed_tool_loop "
+                "streaming_sse"
             ),
             "render": "stability synthetic_prefix unknown_model",
             "streaming": (
