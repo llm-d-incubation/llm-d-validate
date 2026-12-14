@@ -43,6 +43,8 @@ ELIGIBLE = (
     "anthropic_messages.basic_non_streaming",
     "openai_responses.basic_non_streaming",
 )
+# Compares repeated generations, so it runs alone whatever else is selected.
+EXCLUSIVE = "openai_chat.greedy_repeat"
 SELECTION = (
     "contract.declared_surfaces_exist",
     "discovery.models_lists_declared_model",
@@ -58,6 +60,7 @@ def profile(tmp_path, fleet, cases, *, shared_backend=False):
     path = tmp_path / "profile.yaml"
     raw = yaml.safe_load(profile_yaml(fleet.base_url, fleet.model))
     raw["test_sets"] = {"default": list(cases)}
+    raw["capabilities"]["chat_repeats"] = ["greedy"]  # So EXCLUSIVE runs rather than skips.
     if shared_backend:
         raw["ingresses"].append(dict(raw["ingresses"][0], id="router", kind="router"))
     path.write_text(yaml.safe_dump(raw))
@@ -593,14 +596,10 @@ def pytest_runtest_teardown(item):
         time.sleep(30)
 """,
     )
-    exclusive = "openai_chat.greedy_repeat"
     completed = [ELIGIBLE[1], ELIGIBLE[3]]
     dest = tmp_path / "published"
     with FakeFleet() as fleet:
-        path = profile(tmp_path, fleet, [exclusive, *completed, "logs.signatures"])
-        raw = yaml.safe_load(path.read_text())
-        raw["capabilities"]["chat_repeats"] = ["greedy"]
-        path.write_text(yaml.safe_dump(raw))
+        path = profile(tmp_path, fleet, [EXCLUSIVE, *completed, "logs.signatures"])
         result = run_llmdv(
             "job",
             "--profile",
@@ -627,9 +626,9 @@ def pytest_runtest_teardown(item):
         outcome = json.loads((run / "outcome.json").read_text())
         assert outcome["verification"]["class"] == "crashed"
         records = rows(run)
-        assert [r["case_id"] for r in records] == [exclusive, *completed]
+        assert [r["case_id"] for r in records] == [EXCLUSIVE, *completed]
         assert [*dict.fromkeys(e["case_id"] for e in rows(run, "exchanges.jsonl"))] == [
-            exclusive,
+            EXCLUSIVE,
             *completed,
         ]
         unfinished = outcome["execution"]["unfinished"]
@@ -657,7 +656,7 @@ def pytest_runtest_teardown(item):
 """,
     )
     with FakeFleet() as fleet, FakeSlack() as slack:
-        path = profile(tmp_path, fleet, [*ELIGIBLE, "unhappy.invalid_token_limit"])
+        path = profile(tmp_path, fleet, [*ELIGIBLE, EXCLUSIVE])
         dest = tmp_path / "published"
         result = run_llmdv(
             "job",
@@ -773,7 +772,7 @@ def pytest_runtest_setup(item):
 """,
     )
     with FakeFleet() as fleet:
-        path = profile(tmp_path, fleet, [*ELIGIBLE, "unhappy.invalid_token_limit"])
+        path = profile(tmp_path, fleet, [*ELIGIBLE, EXCLUSIVE])
         dest = tmp_path / "published"
         result, run = verify(
             tmp_path,
@@ -795,7 +794,7 @@ def pytest_runtest_setup(item):
 
 def test_global_fail_fast_preserves_failure(tmp_path):
     with FakeFleet(abort_finish_reason=True) as fleet:
-        path = profile(tmp_path, fleet, [*ELIGIBLE, "unhappy.invalid_token_limit"])
+        path = profile(tmp_path, fleet, [*ELIGIBLE, EXCLUSIVE])
         result, run = verify(tmp_path, path, 2, "-x")
     assert result.returncode == 1, result.stderr
     records = rows(run)
@@ -808,15 +807,12 @@ def test_global_fail_fast_preserves_failure(tmp_path):
 
 def test_connection_loss_reaches_later_stage(tmp_path):
     with FakeFleet(go_dark_after=2) as fleet:
-        path = profile(tmp_path, fleet, [*ELIGIBLE, "unhappy.invalid_token_limit"])
+        path = profile(tmp_path, fleet, [*ELIGIBLE, EXCLUSIVE])
         result, run = verify(tmp_path, path, 2, "--skip-preflight")
     assert result.returncode == 3, result.stderr
     assert any(r["connection_lost"] and r["outcome"] == "error" for r in rows(run))
-    assert all(
-        r["skip_class"] == "requires_instrumentation"
-        for r in rows(run)
-        if r["stage"] == "exclusive"
-    )
+    later = [r for r in rows(run) if r["stage"] == "exclusive"]
+    assert later and all(r["skip_class"] == "requires_instrumentation" for r in later)
 
 
 def test_log_scan_redacts_preflight_credentials_in_publication(tmp_path):
