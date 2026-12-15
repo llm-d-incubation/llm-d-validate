@@ -15,7 +15,7 @@ spec:
     spec:
       # No retries: a retried run would hide the failure under test.
       backoffLimit: 0
-      # Above LLMDV_RUN_BUDGET plus the time to publish and notify.
+      # Above LLMDV_RUN_BUDGET plus LLMDV_STOP_GRACE plus the time to publish and notify.
       activeDeadlineSeconds: 3600
       ttlSecondsAfterFinished: 86400
       template:
@@ -23,7 +23,7 @@ spec:
           # The run never calls the Kubernetes API.
           automountServiceAccountToken: false
           restartPolicy: Never
-          # Time for llmdv to publish and notify after SIGTERM.
+          # Time for llmdv to publish and notify after SIGTERM; above LLMDV_STOP_GRACE.
           terminationGracePeriodSeconds: 120
           securityContext:
             runAsNonRoot: true

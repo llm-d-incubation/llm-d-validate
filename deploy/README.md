@@ -212,6 +212,7 @@ prove a real upload from the intended environment with
 | `LLMDV_NOTIFY_WEBHOOK` | `llmdv-secrets` | Slack incoming-webhook URL; unset sends nothing. Never logged |
 | `LLMDV_FALLBACK_URI` | overlay patch | `file:///results` on an existing PVC; used only when `LLMDV_RESULTS_URI` is unavailable (`--fallback-output`) |
 | `LLMDV_RUN_BUDGET` | CronJob | seconds before tests are interrupted (`--budget`, default 3000); keep it below `activeDeadlineSeconds` |
+| `LLMDV_STOP_GRACE` | default | seconds verify has to record and publish after it is asked to stop, before `llmdv job` kills it (`--stop-grace`, default 90); keep it below `terminationGracePeriodSeconds` |
 | `LLMDV_PROFILE` | default | `/etc/llmdv/profile.yaml`, from the `llmdv-profile` ConfigMap (`--profile`) |
 | `LLMDV_WORK_DIR` | image | `/work/runs`, where run directories go (`--work-dir`) |
 
@@ -276,6 +277,7 @@ a separate process so that `llmdv job` outlives it:
 | --- | --- |
 | passes, fails, or hits an invalid profile or failed preflight | verify publishes the bundle; `outcome.json` says which |
 | runs out of budget, or the pod is stopped | verify gets SIGTERM, stops testing, publishes and notifies within the grace period; exit `6` |
+| does not stop within `$LLMDV_STOP_GRACE` seconds of that SIGTERM | `llmdv job` kills it, then records it as crashed (137), notifies, and uploads what it left, as for an OOM kill. More signals do not extend the grace |
 | is killed outright (OOM) | `llmdv job` records it as crashed with its code (137) in `outcome.json`, notifies, and uploads what it left if there is somewhere to publish |
 
 Exit codes are `llmdv verify`'s ([docs/cli.md](../docs/cli.md#exit-codes)), as are those of
