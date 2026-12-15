@@ -100,6 +100,57 @@ def test_broken_extends_is_reported_not_raised(parts, shape, extends, expect):
     assert any(expect in e for e in errs), errs
 
 
+@pytest.mark.parametrize(
+    "extends,expect",
+    [
+        (["agentic-sessions"], "agentic-sessions-x: extends must name one shape, not list"),
+        (
+            {"shape": "agentic-sessions"},
+            "agentic-sessions-x: extends must name one shape, not dict",
+        ),
+    ],
+)
+def test_extends_that_is_not_a_name_is_reported_not_raised(parts, extends, expect):
+    def change(s, ld, f):
+        ld["agentic-sessions-x"] = {"extends": extends}
+
+    errs = errors_after(parts, change)
+    assert any(expect in e for e in errs), errs
+
+
+@pytest.mark.parametrize(
+    "shape,expect",
+    [
+        ({"params": 42}, "unused: shape unused params must be a mapping, not int"),
+        ({"params": ["rate"]}, "unused: shape unused params must be a mapping, not list"),
+        (42, "unused: shape unused must be a mapping, not int"),
+    ],
+)
+def test_unused_shape_of_the_wrong_type_is_reported_not_raised(parts, shape, expect):
+    errs = errors_after(parts, lambda s, ld, f: ld.__setitem__("unused", shape))
+    assert any(expect in e for e in errs), errs
+
+
+def test_card_load_shape_that_is_not_a_name_is_reported(parts):
+    errs = errors_after(
+        parts, lambda s, ld, f: card(f, "RT-01").__setitem__("load", {"shape": ["chat-short"]})
+    )
+    assert any("RT-01: load must be null or name a shape" in e for e in errs), errs
+
+
+def test_main_reports_a_list_extends_and_leaves_catalog_md(tmp_path, capsys):
+    root = tmp_path / "scenarios"
+    shutil.copytree(catalog.ROOT, root)
+    loads = root / "loads.yaml"
+    loads.write_text(
+        loads.read_text().replace("extends: agentic-sessions", "extends: [agentic-sessions]", 1)
+    )
+    before = (root / "CATALOG.md").read_text()
+    assert catalog.main(root) == 2
+    assert "extends must name one shape, not list" in capsys.readouterr().err
+    assert (root / "CATALOG.md").read_text() == before
+
+
 def test_main_reports_a_broken_extends_and_leaves_catalog_md(tmp_path, capsys):
     root = tmp_path / "scenarios"
     shutil.copytree(catalog.ROOT, root)
