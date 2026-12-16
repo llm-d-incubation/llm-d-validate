@@ -15,6 +15,7 @@ import base64
 import json
 import os
 import re
+import select
 import socket
 import ssl
 import subprocess
@@ -1103,6 +1104,77 @@ def named_sse(events: list[dict]) -> str:
     )
 
 
+# The cases' never-ending task; see src/llmdv/suites/streaming/test_disconnect_propagation.py.
+CANCEL_PROMPT = "Count upward from 1"
+
+
+def client_gone(sock: socket.socket) -> bool:
+    """Whether the client closed its end: readable, with nothing left to read."""
+    try:
+        readable, _, _ = select.select([sock], [], [], 0)
+        return bool(readable) and sock.recv(1, socket.MSG_PEEK) == b""
+    except OSError:
+        return True
+
+
+def cancel_probe_frames(path: str, model: str) -> tuple[list[str], str]:
+    """The opening frames of a stream, and the output frame it repeats while generating."""
+    if path == "/v1/messages":
+        events = message_events(model)
+        return [named_sse([event]) for event in events[:3]], named_sse([events[3]])
+    if path == "/v1/responses":
+        events = response_events(model)
+        first = next(i for i, e in enumerate(events) if e["type"].endswith(".delta"))
+        return [named_sse([event]) for event in events[:first]], named_sse([events[first]])
+    chunk = {"id": "chatcmpl-fake", "object": "chat.completion.chunk", "model": model}
+
+    def frame(delta):
+        choice = {"index": 0, "delta": delta, "finish_reason": None}
+        return f"data: {json.dumps({**chunk, 'choices': [choice]})}\n\n"
+
+    return [frame({"role": "assistant", "content": ""})], frame({"content": "1\n"})
+
+
+def cancel_probe_generation(fleet: FakeFleet, handler, path: str, body: dict) -> None:
+    """Generate until the budget runs out or the client leaves, counted in `fleet.running`."""
+    with fleet.running_lock:
+        fleet.running += 1
+    deadline = time.monotonic() + fleet.cancel_probe_s
+    left = False
+    try:
+        streaming = bool(body.get("stream"))
+        if streaming:
+            opening, output = cancel_probe_frames(path, fleet.model)
+            handler.send_response(200)
+            handler.send_header("Content-Type", "text/event-stream")
+            handler.send_header("Connection", "close")
+            handler.end_headers()
+            handler.close_connection = True
+            handler.wfile.write("".join(opening).encode())
+            handler.wfile.flush()
+        while time.monotonic() < deadline:
+            if client_gone(handler.connection):
+                left = True
+                break
+            if streaming:
+                try:
+                    handler.wfile.write(output.encode())
+                    handler.wfile.flush()
+                except transport_fakes._CLIENT_GONE:
+                    left = True
+                    break
+            time.sleep(0.05)
+        if left and fleet.cancel_ignored:
+            # The defect: nothing told the engine, so it spends the rest of the budget.
+            time.sleep(max(0.0, deadline - time.monotonic()))
+        if not left and not streaming:
+            handler._send(200, {"id": "budget-spent", "model": fleet.model})
+        handler.close_connection = True
+    finally:
+        with fleet.running_lock:
+            fleet.running -= 1
+
+
 @dataclass(frozen=True)
 class FakeResponsesConfig:
     """Defects and optional endpoints added with the Responses coverage slice.
@@ -1269,8 +1341,20 @@ class FakeFleet:
         completions_end_at_once: bool = False,
         serve_missing_model: bool = False,
         openai_reasons: bool | str = False,
+        cancel_probe: bool = False,
+        cancel_ignored: bool = False,
+        cancel_probe_s: float = 30.0,
     ) -> None:
         self.model = model
+        # An engine that generates a CANCEL_PROMPT request for `cancel_probe_s` and counts it
+        # in `running` meanwhile, as an engine's running-requests gauge does. Healthy: a client
+        # that leaves stops the generation at once. `cancel_ignored` is the defect: the engine
+        # never hears of the cut and keeps the request running until the budget is spent.
+        self.cancel_probe = cancel_probe
+        self.cancel_ignored = cancel_ignored
+        self.cancel_probe_s = cancel_probe_s
+        self.running = 0
+        self.running_lock = threading.Lock()
         # A generic tool-calling model for the tools suite; see tests/tool_engine.py.
         self.tool_engine = tool_engine
         self.tool_engine_defect = tool_engine_defect
@@ -1988,6 +2072,8 @@ class FakeFleet:
                     fleet.go_dark()
                     self.close_connection = True
                     return None
+                if fleet.cancel_probe and CANCEL_PROMPT in raw.decode("utf-8", "replace"):
+                    return cancel_probe_generation(fleet, self, path, body)
                 self.llmdv_body = body
                 self.llmdv_size = (
                     rendered_size(raw, fleet.byte_defect) if fleet.byte_probe else None

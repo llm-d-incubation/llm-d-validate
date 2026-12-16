@@ -85,7 +85,7 @@ Optional. Without it, `llmdv` works against bare URLs and never contacts a clust
 | `context` | string | none | kubeconfig context. `--context` overrides it. |
 | `namespace` | string | none | Default namespace for lookups and log collection. |
 | `kubeconfig` | path | none | `~` is expanded. `--kubeconfig` overrides it. |
-| `metrics` | mapping | none | A read-only Prometheus-compatible API for the `fleet.metrics` rules. See [fleet metrics](#metrics). |
+| `metrics` | mapping | none | A read-only Prometheus-compatible API for the `fleet.metrics` rules and `capabilities.disconnect_propagation`. See [fleet metrics](#metrics). |
 
 ## model
 
@@ -304,6 +304,7 @@ Optional features within the declared surfaces. Whether a route is served at all
 | `contract_baseline` | mapping | `{}` | Declared key paths and JSON types of responses, streams and errors, per surface. See [Change sentinels](#change-sentinels). |
 | `count_tokens` | bool | `false` | `/v1/messages/count_tokens` cases, on ingresses serving `messages`. |
 | `deterministic_repeats` | bool | `false` | Whether repeatability probes assert deterministic output. [Details](#capability-deterministic_repeats). |
+| `disconnect_propagation` | mapping or `null` | `null` | A metrics query for the requests the engines are running, so the `*.disconnect_propagates` cases can check a client's cut stops the generation. Excluded on shared fleets. See [disconnect_propagation](#disconnect_propagation). |
 | `effort_rendering` | mapping or `null` | `null` | The effort marker the template renders for each requested effort, read back through `prompt_logprobs`. See [effort_rendering](#effort_rendering). |
 | `forward_compat` | mapping | `{}` | Declared outcome of each unknown request element. See [Change sentinels](#change-sentinels). |
 | `header_probe` | bool | `false` | An operator-run header instrument is reachable. See [headers](#headers). |
@@ -498,6 +499,23 @@ Template keyword and aggregate-metric observability for the cache cases is not b
 The effort travels in each API's own field: Chat `reasoning_effort`, Responses `reasoning.effort`, Messages `output_config.effort`. Overriding `efforts` under an ingress replaces only the efforts given.
 
 `cache.kwargs_effort_reuse` reads the Chat markers too. It sends one effort both as `reasoning_effort` and as `chat_template_kwargs.reasoning_effort`, and an effort map rewrites only the first, so a mapped effort sent as a kwarg reaches the template unmapped and is refused. It takes the first declared effort, quiet efforts first, that the markers do not show as folded onto another: one whose marker is `null`, spells the effort itself (`low` rendering `Low`), or is rendered by no other effort. Without Chat `effort_rendering` it takes the first declared effort.
+
+## disconnect_propagation
+
+`capabilities.disconnect_propagation`, or the same under an ingress. It enables `openai_chat.disconnect_propagates`, `openai_responses.disconnect_propagates` and `anthropic_messages.disconnect_propagates`, each on the surfaces the ingress serves and at three cuts: a stream closed once its headers arrive (`headers`), a stream closed after its first output (`first_output`), and a non-streaming request abandoned after `counted_within_s` (`non_streaming`).
+
+Each case reads `query` from [`environment.metrics`](#metrics), sends a generation with no natural end and a budget of `max_tokens`, waits until the query counts it, cuts it, then reads until the query is back at `idle`. It fails when the count stays above `idle` for `idle_within_s` after the cut: the engine is still generating for a client that left. It also fails when the query never counts the request, or returns other than one series, since a read that cannot see the request would pass every cut.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `query` | PromQL | **required** | The requests the engines behind this ingress are running for the model, as one series. Aggregate it, such as `sum(...)`. Name your engine's own running-requests gauge and labels; llmdv assumes none. |
+| `idle` | number | `0` | What `query` reads when none of the cases' requests is running. |
+| `counted_within_s` | seconds | `30` | How long to wait for `query` to count the request before the cut. Also when the non-streaming request is abandoned. Must cover the scrape interval. |
+| `idle_within_s` | seconds | `30` | How soon after the cut `query` must read `idle` again. Must cover the scrape interval. |
+| `interval_s` | seconds | `1` | Time between reads; at most `counted_within_s` and `idle_within_s`. |
+| `max_tokens` | int | `8192` | The generation budget. Choose one the engine needs well over `counted_within_s` plus `idle_within_s` to spend, or a request that simply finished reads as cancelled. |
+
+The count is shared, so run these cases on an idle deployment. A count above `idle` before the request skips the case as `requires_instrumentation`, as does a declaration with no `environment.metrics` or a source that does not answer; a rejected query fails. Measure the query on an idle deployment before declaring it: send one long request, confirm the count rises and falls, and note the scrape interval.
 
 ## headers
 
