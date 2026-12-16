@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import textwrap
 
+import httpx
 import pytest
 
 from llmdv import preflight
@@ -206,6 +207,130 @@ def test_no_proxy_covering_the_host_is_accepted(tmp_path, monkeypatch):
     with FakeFleet() as fleet:
         report = preflight.run(build(tmp_path, fleet.base_url))
     assert report.ok
+
+
+GATEWAY = "http://gw.ns.svc.cluster.local:8000"
+
+PROXY_VARS = (
+    "HTTP_PROXY",
+    "http_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+)
+
+
+def isolate_proxy_env(monkeypatch, url, no_proxy):
+    """Clear every proxy variable, then proxy `url`'s own scheme and set NO_PROXY.
+
+    Setting the variable for the URL's scheme is what makes httpx proxy the request at all, so
+    a case only says something about NO_PROXY when that variable is the one set.
+    """
+    for name in PROXY_VARS:
+        monkeypatch.delenv(name, raising=False)
+    scheme = httpx.URL(url).scheme.upper()
+    monkeypatch.setenv(f"{scheme}_PROXY", "http://corp-proxy:8080")
+    if no_proxy is not None:
+        monkeypatch.setenv("NO_PROXY", no_proxy)
+
+
+def httpx_bypasses_proxy(url):
+    """Whether an httpx client reading the environment would connect to `url` directly.
+
+    Offline: building the client reads the proxy variables and mounts, and transport selection
+    for a URL makes no request. `_transport_for_url` is the method httpx itself routes with.
+    """
+    with httpx.Client(trust_env=True) as client:
+        return client._transport_for_url(httpx.URL(url)) is client._transport
+
+
+@pytest.mark.parametrize(
+    "no_proxy",
+    [
+        "*",
+        "internal.corp,*",
+        ".svc.cluster.local",
+        "svc.cluster.local",
+        "ns.svc.cluster.local",
+        "gw.ns.svc.cluster.local",
+        "GW.NS.SVC.Cluster.Local",
+        "gw.ns.svc.cluster.local:8000",
+    ],
+)
+def test_no_proxy_covering_a_remote_host_the_way_clients_read_it_is_accepted(
+    tmp_path, monkeypatch, no_proxy
+):
+    """`*`, a domain suffix and a host with its port all keep httpx (and so the SDKs) off the
+    proxy, so a bypass ingress behind one of them is not refused."""
+    isolate_proxy_env(monkeypatch, GATEWAY, no_proxy)
+    ingress = build(tmp_path, GATEWAY).ingresses[0]
+    assert httpx_bypasses_proxy(GATEWAY)
+    assert preflight._check_proxy(ingress) is None
+
+
+@pytest.mark.parametrize(
+    "no_proxy",
+    [
+        "s.svc.cluster.local",
+        "other.ns.svc.cluster.local",
+        ".gw.ns.svc.cluster.local",
+        "*.svc.cluster.local",
+        "gw.ns.svc.cluster.local:9000",
+        "svc.cluster",
+    ],
+)
+def test_no_proxy_that_does_not_cover_a_remote_host_is_rejected(tmp_path, monkeypatch, no_proxy):
+    isolate_proxy_env(monkeypatch, GATEWAY, no_proxy)
+    ingress = build(tmp_path, GATEWAY).ingresses[0]
+    assert not httpx_bypasses_proxy(GATEWAY)
+    problem = preflight._check_proxy(ingress)
+    assert problem is not None
+    assert problem.kind == "proxy"
+    assert "gw.ns.svc.cluster.local" in problem.message
+
+
+@pytest.mark.parametrize(
+    ("url", "no_proxy", "bypassed"),
+    [
+        # httpx drops an explicit default port from the request URL, so a NO_PROXY entry
+        # naming it never matches; the bare host does.
+        ("https://gw.example.com:443", "gw.example.com:443", False),
+        ("https://gw.example.com:443", "gw.example.com", True),
+        ("https://gw.example.com", "gw.example.com:443", False),
+        ("http://gw.example.com:80", "gw.example.com:80", False),
+        ("http://gw.example.com:80", "gw.example.com", True),
+        ("http://gw.example.com:8000", "gw.example.com:8000", True),
+        ("http://gw.example.com:8000", "gw.example.com:80", False),
+        # A loopback entry with a port covers only that port.
+        ("http://localhost:8000", "localhost:9000", False),
+        ("http://localhost:8000", "localhost:8000", True),
+        ("http://127.0.0.1:8000", "127.0.0.1:9000", False),
+        ("http://127.0.0.1:8000", "127.0.0.1", True),
+    ],
+)
+def test_proxy_check_agrees_with_httpx_on_ports(tmp_path, monkeypatch, url, no_proxy, bypassed):
+    """Preflight accepts a bypass exactly when httpx would connect directly."""
+    isolate_proxy_env(monkeypatch, url, no_proxy)
+    ingress = build(tmp_path, url).ingresses[0]
+    assert httpx_bypasses_proxy(url) is bypassed
+    assert (preflight._check_proxy(ingress) is None) is bypassed
+
+
+@pytest.mark.parametrize("no_proxy", ["127.0.0.1:9000", "localhost:9000"])
+def test_loopback_alias_with_another_port_does_not_cover_a_local_ingress(
+    tmp_path, monkeypatch, no_proxy
+):
+    """Any loopback alias stands in for the others only without a port; an entry for another
+    port leaves the request on the proxy, as httpx does for `localhost:9000`."""
+    url = "http://localhost:8000"
+    isolate_proxy_env(monkeypatch, url, no_proxy)
+    ingress = build(tmp_path, url).ingresses[0]
+    problem = preflight._check_proxy(ingress)
+    assert problem is not None
+    assert problem.kind == "proxy"
 
 
 def test_proxy_allow_skips_the_proxy_check(tmp_path, monkeypatch):
