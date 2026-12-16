@@ -82,6 +82,7 @@ from .schema import (
     Capabilities,
     Client,
     ClientBinary,
+    DisconnectPropagation,
     Disposition,
     EffortRendering,
     Environment,
@@ -902,6 +903,7 @@ _REMOVED_CAPABILITIES = {
 # Capabilities an ingress override may clear with `null`, back to undeclared.
 _NULLABLE_CAPABILITIES = (
     "cache_reuse",
+    "disconnect_propagation",
     "effort_rendering",
     "model_info",
     "model_retrieval",
@@ -1417,6 +1419,9 @@ def _capability_block(raw: dict[str, Any], where: str, earlier: list[str]) -> Ca
                 raw.get("image_url_fixture"), f"{where}.image_url_fixture"
             ),
             cache_reuse=lambda: _cache_reuse(raw.get("cache_reuse"), f"{where}.cache_reuse"),
+            disconnect_propagation=lambda: _disconnect_propagation(
+                raw.get("disconnect_propagation"), f"{where}.disconnect_propagation"
+            ),
             effort_rendering=lambda: _effort_rendering(
                 raw.get("effort_rendering"), f"{where}.effort_rendering"
             ),
@@ -1639,6 +1644,44 @@ def _effort_rendering(raw: Any, where: str) -> EffortRendering | None:
     if problems:
         raise ProfileError(*problems)
     return EffortRendering(pattern=pattern, efforts=markers, surfaces=tuple(selected))
+
+
+def _disconnect_propagation(raw: Any, where: str) -> DisconnectPropagation | None:
+    """Parse the cancel-propagation read, reporting every invalid value in one error."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ProfileError(f"{where}: expected a mapping or null")
+    _check_override_keys(raw, DisconnectPropagation, where)
+    problems: list[str] = []
+    query = raw.get("query")
+    if not isinstance(query, str) or not query.strip():
+        problems.append(f"{where}.query: expected a PromQL expression")
+    idle = raw.get("idle", 0)
+    if not _finite(idle) or idle < 0:
+        problems.append(f"{where}.idle: expected a number of zero or more, got {idle!r}")
+    seconds = {}
+    for name, default in (("counted_within_s", 30), ("idle_within_s", 30), ("interval_s", 1)):
+        value = raw.get(name, default)
+        if not _finite(value) or value <= 0:
+            problems.append(f"{where}.{name}: expected a positive number of seconds, got {value!r}")
+        else:
+            seconds[name] = float(value)
+    interval = seconds.get("interval_s")
+    for name in ("counted_within_s", "idle_within_s"):
+        if interval is not None and name in seconds and seconds[name] < interval:
+            problems.append(f"{where}.{name}: shorter than interval_s, so it allows no second read")
+    budget = raw.get("max_tokens", 8192)
+    if type(budget) is not int or budget <= 0:
+        problems.append(f"{where}.max_tokens: expected a positive integer, got {budget!r}")
+    if problems:
+        raise ProfileError(*problems)
+    return DisconnectPropagation(
+        query=query.strip(),
+        idle=float(idle),
+        max_tokens=budget,
+        **seconds,
+    )
 
 
 def _cache_reuse(raw: Any, where: str) -> CacheReuse | None:

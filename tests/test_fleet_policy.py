@@ -93,7 +93,7 @@ def test_the_happy_path_suites_are_untouched_by_policy(tmp_path):
     by_case = outcomes(records)
     assert by_case, "no rows at all"
     assert "fail" not in by_case.values(), by_case
-    # `openai_chat` also selects openai_chat.disconnect_recovery, a disruptive case that lives in
-    # streaming/; it is the only row the policy may exclude.
+    # `openai_chat` also selects the disruptive disconnect cases that live in streaming/; they
+    # are the only rows the policy may exclude.
     excluded = {r["case_id"] for r in records if r.get("skip_class") == "excluded_by_policy"}
-    assert excluded == {"openai_chat.disconnect_recovery"}
+    assert excluded == {"openai_chat.disconnect_recovery", "openai_chat.disconnect_propagates"}
