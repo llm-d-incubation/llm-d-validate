@@ -60,3 +60,55 @@ def test_echo_backend_reports_only_allowlisted_headers():
 def test_credentials_cannot_be_allowlisted(name):
     with pytest.raises(ValueError, match="non-credential"):
         make_server("127.0.0.1", 0, [name])
+
+
+def _post_to_echo(json_body, headers):
+    server = make_server("127.0.0.1", 0, ["x-claude-code-session-id"])
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with RecordingClient(f"http://127.0.0.1:{server.server_port}") as client:
+            return client.post("/v1/chat/completions", json_body=json_body, headers=headers)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def _probe_body(content):
+    return {"model": "llmdv-header-probe", "messages": [{"role": "user", "content": content}]}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "Reply with ok.\nllmdv-probe-id:" + "b" * 32,
+        [
+            {"type": "text", "text": "Reply with ok."},
+            {"type": "text", "text": "llmdv-probe-id:" + "b" * 32},
+        ],
+    ],
+)
+def test_echo_reads_the_probe_id_from_the_prompt_when_the_header_was_dropped(content):
+    """A gateway forwarding no client headers drops x-llmdv-probe-id; the prompt still arrives."""
+    response = _post_to_echo(_probe_body(content), {"x-claude-code-session-id": "s1"})
+    assert response.status == 200
+    probe = response.response_body["llmdv_header_probe"]
+    assert probe["probe_id"] == "b" * 32
+    assert probe["headers"] == {"x-claude-code-session-id": "s1"}
+
+
+def test_echo_prefers_the_probe_id_header():
+    response = _post_to_echo(
+        _probe_body("llmdv-probe-id:" + "b" * 32), {"x-llmdv-probe-id": "a" * 32}
+    )
+    assert response.status == 200
+    assert response.response_body["llmdv_header_probe"]["probe_id"] == "a" * 32
+
+
+@pytest.mark.parametrize(
+    "content", ["no probe id here", "llmdv-probe-id:" + "z" * 32, "llmdv-probe-id:" + "a" * 31]
+)
+def test_echo_refuses_a_request_without_a_valid_probe_id(content):
+    response = _post_to_echo(_probe_body(content), {})
+    assert response.status == 400
