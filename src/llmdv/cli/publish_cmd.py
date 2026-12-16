@@ -11,6 +11,8 @@ cannot be used at all (as `llmdv verify` says at preflight) or 5 for an upload t
 from __future__ import annotations
 
 import argparse
+import contextlib
+import os
 from pathlib import Path
 
 import yaml
@@ -20,6 +22,7 @@ from ..evidence import outcome as outcome_file
 from ..evidence.outcome import now, read_results, summarise
 from ..http.redact import scrub
 from ..log.setup import get_logger
+from ..output.local import RUN_STATE, run_lock
 from ..output.remote import (
     PublicationStatus,
     UnsupportedRemote,
@@ -119,6 +122,22 @@ def _publish_run(
     if not run_dir.is_dir() or not any(run_dir.iterdir()):
         log.error("%s is empty or missing, so there is nothing to publish", run_dir)
         return USAGE, []
+    with contextlib.ExitStack() as stack:
+        if os.name == "posix" and (run_dir / RUN_STATE).is_dir():
+            try:
+                stack.enter_context(run_lock(run_dir))
+            except BlockingIOError:
+                log.error(
+                    "%s is still in use; wait for verification or publication to finish", run_dir
+                )
+                return USAGE, []
+            except OSError as exc:
+                log.error("cannot lock run for publication: %s", exc)
+                return _not_delivered(exit_code, NOT_DELIVERED), []
+        return _publish_locked(run_dir, remote_output, exit_code, primary, analyze, check)
+
+
+def _publish_locked(run_dir, remote_output, exit_code, primary, analyze, check):
     try:
         # Recovery and dashboard generation read and rewrite evidence before the sinks run.
         # Validate first: rewriting an external outcome link would hide its provenance.
@@ -150,6 +169,15 @@ def record_verdict(run_dir: Path, body: dict, exit_code: int | None) -> list[str
     if verification.get("exit_code") is not None:
         return None
     unreadable: list[str] = []
+    execution = body.get("execution") or {}
+    if "pending_plan" in execution:
+        from .concurrent import recover
+
+        try:
+            recover(run_dir, execution)
+        except Exception as exc:  # noqa: BLE001 -- retain readable evidence from a damaged run
+            unreadable.append(f"could not reconcile planned cases: {scrub(str(exc))}")
+            execution["unfinished"] = execution.pop("pending_plan")
     counts, skips, failures = summarise(read_results(run_dir, unreadable))
     verification.update(
         exit_code=exit_code, **{"class": class_of(exit_code)}, counts=counts, skips=skips,

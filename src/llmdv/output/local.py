@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import re
 from pathlib import Path
 
@@ -10,6 +12,26 @@ from ..results.record import new_run_id
 
 # Not "output.*": that would nest under the primary-output logger, printing to stdout.
 log = get_logger("sink.local")
+
+# Local reservation and crash-recovery state. Excluded from publication.
+RUN_STATE = ".llmdv-started"
+
+
+@contextlib.contextmanager
+def run_lock(run_dir: Path):
+    """Keep fallback publication out until the coordinator exits, even on a crash.
+
+    Lock the directory itself so a publisher need not create or follow a lock file
+    in a run it has yet to validate. Workers do not inherit the descriptor on exec.
+    """
+    import fcntl
+
+    fd = os.open(run_dir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
 
 
 def default_run_dir(root: Path | None = None, profile_name: str = "run") -> Path:
@@ -44,7 +66,7 @@ def claim_run_dir(path: Path) -> Path:
         raise FileExistsError(f"the job's reserved run directory must exist and be empty: {path}")
     # The emptiness check is diagnostic; exclusive mkdir is the actual claim. Two children
     # may both observe an empty reservation, but only one can create this marker.
-    (path / ".llmdv-started").mkdir()
+    (path / RUN_STATE).mkdir(mode=0o700)
     return path
 
 
