@@ -1,0 +1,81 @@
+# Example: do agent session ids reach the backend through a gateway that forwards no client
+# headers? LiteLLM with forward_client_headers_to_llm_api off drops every client header unless a
+# hook copies an allowlist onto the outbound request; a router keys session affinity and agent
+# lineage on these ids, so a gateway that drops them breaks both without an error.
+#
+# The route under test is an isolated model, llmdv-header-probe, backed by
+#   python -m llmdv.instruments.header_echo --model llmdv-header-probe --allow-header <each header below>
+# contract.header_backend_disposition sends each header and reads what the echo received. The
+# probe id also rides in the prompt, so the check works with header forwarding off.
+#
+# Copy to profiles/<system>/<name>.local.yaml, fill the placeholders, then run with
+# --skip-preflight: preflight's plain chat probe carries no probe id, which the echo refuses.
+#
+#   LLMDV_GATEWAY_KEY=<key> llmdv verify --profile <that file> --skip-preflight
+schema: llmdv.profile/1
+name: example-session-forwarding
+
+vantage: external
+
+model:
+  public_id: llmdv-header-probe
+  aliases: []
+  max_model_len: 4096
+  reasoning: {parser: null, field: null, inline_tag: null, default_on: false}
+  tools: {parser: null, auto_choice: false}
+
+ingresses:
+  - id: gateway
+    kind: gateway
+    base_url: https://<gateway-host>
+    auth: {type: bearer, key_env: LLMDV_GATEWAY_KEY}
+    health_path: /health/liveliness
+    surfaces: [chat_completions]
+    timeouts: {connect: 5, request: 120, stream_idle: 60}
+    setup:
+      proxy: allow
+
+capabilities:
+  header_probe: true
+
+# INTENT: every agent session id the llm-d router reads (agent-identity, agent-lineage, session
+# affinity) reaches the backend unchanged. Codex 0.130's session_id is left out: header_echo only
+# allowlists names without underscores, and many proxies drop them.
+headers:
+  x-claude-code-session-id:
+    gateway: forwarded
+  x-claude-code-agent-id:
+    gateway: forwarded
+  x-claude-code-parent-agent-id:
+    gateway: forwarded
+  x-opencode-session-id:
+    gateway: forwarded
+  x-opencode-parent-session-id:
+    gateway: forwarded
+  x-session-affinity:
+    gateway: forwarded
+  x-parent-session-id:
+    gateway: forwarded
+  x-session-id:
+    gateway: forwarded
+  session-id:
+    gateway: forwarded
+  thread-id:
+    gateway: forwarded
+  x-codex-parent-thread-id:
+    gateway: forwarded
+  x-codex-turn-metadata:
+    gateway: forwarded
+
+test_sets:
+  default:
+    - contract.*
+    - discovery.models_lists_declared_model
+    - openai_chat.basic_non_streaming
+    - openai_chat.streaming_sse
+    - openai_completions.basic_non_streaming
+    - streaming.completions_lifecycle[True]
+    - openai_responses.basic_non_streaming
+    - openai_responses.streaming_sse
+    - anthropic_messages.basic_non_streaming
+    - anthropic_messages.streaming_sse

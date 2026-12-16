@@ -109,6 +109,25 @@ Planned skips by class:
 </details>
 
 <details>
+<summary>example-session-forwarding.yaml</summary>
+
+[Open the profile](example-session-forwarding.yaml).
+
+| Scope | Selected | Planned run | Planned skip |
+| --- | ---: | ---: | ---: |
+| Default | 35 | 29 | 6 |
+| Smoke | 9 | 3 | 6 |
+| Full library | 1106 | 241 | 865 |
+
+Planned skips by class:
+
+- **Default:** 6 `undeclared`.
+- **Smoke:** 6 `undeclared`.
+- **Full library:** 865 `undeclared`.
+
+</details>
+
+<details>
 <summary>example-three-ingress.yaml</summary>
 
 [Open the profile](example-three-ingress.yaml).
