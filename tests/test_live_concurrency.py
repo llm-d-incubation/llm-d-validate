@@ -12,6 +12,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import Mock
@@ -303,6 +304,27 @@ def test_client_cleanup_cannot_signal_a_reaped_client_before_its_retirement(tmp_
     assert not list(tmp_path.glob("client-*"))
 
 
+@pytest.mark.parametrize("registered", [False, True])
+def test_client_group_is_stopped_before_reaping_its_leader(tmp_path, monkeypatch, registered):
+    if registered:
+        monkeypatch.setattr(process, "worker_directory", tmp_path)
+    real_stop = process._stop
+    before_stop = []
+
+    def observe(child):
+        before_stop.append(child.returncode)
+        if child.returncode is None:
+            real_stop(child)
+
+    monkeypatch.setattr(process, "_stop", observe)
+    result = process.run_process(
+        [sys.executable, "-c", "raise SystemExit(7)"], cwd=tmp_path, env={}, timeout=30
+    )
+    assert before_stop == [None]
+    assert result.code == 7
+    assert not list(tmp_path.glob("client-*"))
+
+
 def test_client_cleanup_stops_a_running_registered_client(tmp_path, monkeypatch):
     monkeypatch.setattr(process, "worker_directory", tmp_path)
     results = []
@@ -581,6 +603,42 @@ def test_real_overlap_preflight_barriers_and_evidence(tmp_path):
 def worker_plugin(tmp_path, body):
     (tmp_path / "session_fault.py").write_text(body)
     return {"PYTHONPATH": os.pathsep.join([str(SRC), str(tmp_path)])}
+
+
+def test_publish_refuses_an_active_verify_without_disturbing_workers(tmp_path):
+    started = threading.Event()
+    release = threading.Event()
+
+    @contextmanager
+    def hold_request(case, path):
+        if case in ELIGIBLE:
+            started.set()
+            assert release.wait(timeout=45)
+        yield
+
+    destination = tmp_path / "archive"
+    with FakeFleet(request_window=hold_request) as fleet, ThreadPoolExecutor(1) as pool:
+        path = profile(tmp_path, fleet, ELIGIBLE[:2])
+        future = pool.submit(verify, tmp_path, path, 2, "--skip-preflight")
+        try:
+            assert started.wait(timeout=30)
+            run = only_run(tmp_path / "runs-2")
+            publish = ("publish", str(run), "--remote-output", destination.as_uri())
+            before = (run / "outcome.json").read_bytes()
+            refused = run_llmdv(*publish, timeout=20)
+            assert refused.returncode == 2, refused.stderr
+            assert "still in use" in refused.stderr
+            assert (run / "outcome.json").read_bytes() == before
+            assert not destination.exists()
+        finally:
+            release.set()
+        result, run = future.result()
+    assert result.returncode == 0, result.stderr
+    assert len(rows(run)) == 2
+    assert json.loads((run / "outcome.json").read_text())["execution"]["unfinished"] == []
+    published = run_llmdv(*publish, timeout=20)
+    assert published.returncode == 0, published.stderr
+    assert rows(next(destination.rglob("MANIFEST.json")).parent) == rows(run)
 
 
 def test_job_recovers_plan_order_and_incomplete_teardown_after_coordinator_kill(tmp_path):

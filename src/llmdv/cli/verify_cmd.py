@@ -57,7 +57,7 @@ from ..output import (
     create_run_dir,
     run_prefix,
 )
-from ..output.local import claim_run_dir
+from ..output.local import RUN_STATE, claim_run_dir, run_lock
 from ..output.remote import PublicationStatus, deliver, parse_remote_uri
 from ..profile import compose, loader, test_sets
 from ..profile.schema import Profile
@@ -307,6 +307,18 @@ def cmd_verify(args: argparse.Namespace) -> int:
         log.error("could not create a fresh local run directory: %s", exc)
         return PREFLIGHT
 
+    with contextlib.ExitStack() as stack:
+        if args.concurrency > 1 and os.name == "posix":
+            try:
+                stack.enter_context(run_lock(run_dir))
+                (run_dir / RUN_STATE).mkdir(mode=0o700, exist_ok=True)
+            except OSError as exc:
+                log.error("could not reserve concurrent run directory: %s", exc)
+                return PREFLIGHT
+        return _verify_and_finish(args, run_dir)
+
+
+def _verify_and_finish(args: argparse.Namespace, run_dir: Path) -> int:
     # Re-point logging now that a run directory exists, so llmdv.log lands inside the bundle.
     log_setup.configure(
         level=args.log_level,

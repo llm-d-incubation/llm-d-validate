@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import errno
 import os
+import select
 import selectors
 import signal
 import subprocess
@@ -18,7 +19,7 @@ from ..http.redact import scrub
 # How long a leader that refused the group kill may take to finish exiting. Measured on macOS
 # under load, an exiting leader became reapable within 0.1 s; this only bounds a real failure.
 EXIT_GRACE_SECONDS = 5.0
-# How often a registered client's exit is checked; each check waits for the registration lock.
+# Poll without reaping so the group ID remains reserved until cleanup.
 EXIT_POLL_SECONDS = 0.05
 
 
@@ -140,7 +141,7 @@ def run_process(
                         break
                 if problem:
                     break
-            if problem is None and not _wait(process, marker, started + timeout):
+            if problem is None and not _wait_for_exit(process.pid, started + timeout):
                 problem = "client timeout"
     finally:
         with _registration(marker):
@@ -168,23 +169,34 @@ def _retire(marker: Path | None) -> None:
         marker.unlink(missing_ok=True)
 
 
-def _wait(process: subprocess.Popen, marker: Path | None, deadline: float) -> bool:
-    """Wait until the client exits; False at the deadline. A registered client is reaped only
-    together with retiring its registration, so cleanup never signals a PID this worker released."""
-    if marker is None:
-        try:
-            process.wait(timeout=max(0.01, deadline - time.monotonic()))
-        except subprocess.TimeoutExpired:
-            return False
+def _wait_for_exit(pid: int, deadline: float) -> bool:
+    """Observe exit without releasing the group leader before _stop signals descendants."""
+    if hasattr(os, "waitid"):
+        flags = os.WEXITED | os.WNOHANG | os.WNOWAIT
+        while os.waitid(os.P_PID, pid, flags) is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            time.sleep(min(EXIT_POLL_SECONDS, remaining))
         return True
-    while True:
-        with _registration(marker):
-            if process.poll() is not None:
-                _retire(marker)
-                return True
-        if time.monotonic() >= deadline:
-            return False
-        time.sleep(EXIT_POLL_SECONDS)
+
+    # macOS Python lacks waitid. The child may already be a zombie when its pipes close.
+    event = select.kevent(
+        pid,
+        filter=select.KQ_FILTER_PROC,
+        flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+        fflags=select.KQ_NOTE_EXIT,
+    )
+    with contextlib.closing(select.kqueue()) as queue:
+        try:
+            events = queue.control([event], 1, max(0, deadline - time.monotonic()))
+        except ProcessLookupError:
+            return True
+    if not events:
+        return False
+    if events[0].flags & select.KQ_EV_ERROR and events[0].data != errno.ESRCH:
+        raise OSError(events[0].data, os.strerror(events[0].data))
+    return True
 
 
 def _stop(process: subprocess.Popen) -> None:

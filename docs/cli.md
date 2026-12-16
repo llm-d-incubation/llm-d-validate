@@ -207,6 +207,9 @@ A delivery failure never hides a verification failure: failed tests plus a faile
   passed or recorded no code, an unusable store is `3` and a partial upload `5`.
 - A run is published to one destination. Publishing there again does nothing; another
   destination is refused with `2`.
+- While a concurrent verification owns the run directory, `publish` exits `2` and leaves
+  the run untouched. Once verification exits, even after a crash, `publish` can recover
+  and upload the available evidence.
 - A `results.jsonl` line that is not a result, or an `outcome.json` that is not an outcome, is
   `2`, with the file named. A run that died before recording its verdict is still published and
   notified; unreadable lines are left out of the counts and listed under

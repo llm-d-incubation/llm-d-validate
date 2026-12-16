@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import re
 from pathlib import Path
 
@@ -13,6 +15,23 @@ log = get_logger("sink.local")
 
 # Local reservation and crash-recovery state. Excluded from publication.
 RUN_STATE = ".llmdv-started"
+
+
+@contextlib.contextmanager
+def run_lock(run_dir: Path):
+    """Keep fallback publication out until the coordinator exits, even on a crash.
+
+    Lock the directory itself so a publisher need not create or follow a lock file
+    in a run it has yet to validate. Workers do not inherit the descriptor on exec.
+    """
+    import fcntl
+
+    fd = os.open(run_dir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
 
 
 def default_run_dir(root: Path | None = None, profile_name: str = "run") -> Path:
