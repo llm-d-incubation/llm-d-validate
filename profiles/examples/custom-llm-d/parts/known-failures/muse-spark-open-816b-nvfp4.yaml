@@ -8,7 +8,7 @@ known_failures:
   - anthropic_messages.error_type[invalid_thinking_type]
   - anthropic_messages.error_type[missing_max_tokens]
   - anthropic_messages.error_type[thinking_budget_too_small]
-  - anthropic_messages.invalid_effort
+  - anthropic_messages.invalid_effort*
   - tools.server_tool*
   - unhappy.invalid_role[messages]
   - unhappy.invalid_thinking_type
@@ -169,7 +169,7 @@ known_failures:
   - anthropic_messages.error_type[invalid_thinking_type]
   - anthropic_messages.error_type[missing_max_tokens]
   - anthropic_messages.error_type[thinking_budget_too_small]
-  - anthropic_messages.invalid_effort
+  - anthropic_messages.invalid_effort*
   - tools.server_tool*
   - unhappy.invalid_role[messages]
   - unhappy.invalid_thinking_type

@@ -130,9 +130,9 @@ The default is also `--all-test-sets` for these profiles.
 
 | Scope | Selected | Planned run | Planned skip |
 | --- | ---: | ---: | ---: |
-| Default | 2156 | 2094 | 62 |
+| Default | 2162 | 2100 | 62 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2156 | 2094 | 62 |
+| Full library | 2162 | 2100 | 62 |
 
 Planned skips by class:
 
@@ -148,9 +148,9 @@ Planned skips by class:
 
 | Scope | Selected | Planned run | Planned skip |
 | --- | ---: | ---: | ---: |
-| Default | 2158 | 2040 | 118 |
+| Default | 2164 | 2046 | 118 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2158 | 2040 | 118 |
+| Full library | 2164 | 2046 | 118 |
 
 Planned skips by class:
 
@@ -166,9 +166,9 @@ Planned skips by class:
 
 | Scope | Selected | Planned run | Planned skip |
 | --- | ---: | ---: | ---: |
-| Default | 2158 | 2115 | 43 |
+| Default | 2164 | 2121 | 43 |
 | Smoke | 18 | 18 | 0 |
-| Full library | 2158 | 2115 | 43 |
+| Full library | 2164 | 2121 | 43 |
 
 Planned skips by class:
 

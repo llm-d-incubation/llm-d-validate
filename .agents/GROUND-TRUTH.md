@@ -185,6 +185,16 @@ returns `input_messages: null`. *Declare `effort_rendering` on Chat only* behind
 other two need another instrument, such as a render route. See
 [`profiles/REFERENCE.md`](../profiles/REFERENCE.md#effort_rendering).
 
+**vLLM refuses an unknown effort on every surface, and LiteLLM passes it through.** Measured
+through LiteLLM 1.108.25 (one gateway, and one gateway in front of another) to vLLM: Messages
+`output_config.effort`, JSON or streamed, Chat `reasoning_effort`, JSON or streamed, and
+Responses `reasoning.effort` each answer 400 with vLLM's `literal_error` naming the field, before
+any stream opens. A 200 for an out-of-vocabulary effort means a layer dropped the field, which is
+what `*.invalid_effort` detects. On the Messages pass-through (`model_info.supported_endpoints` naming `/v1/messages`) LiteLLM
+drops `output_config` and `thinking` for a model its capability map does not know, unless the
+model is registered as supporting them (measured with a local LiteLLM 1.108.25 in front of a
+recording server), so a gateway missing that registration fails `anthropic_messages.invalid_effort`.
+
 **`cache_salt` isolates on Chat only through a LiteLLM gateway.** Measured on LiteLLM
 1.108.25 in front of two different vLLM models: a repeat under a new salt reads no cached tokens
 on Chat, but on Messages and Responses a repeat reads the same cached prefix under any salt, or

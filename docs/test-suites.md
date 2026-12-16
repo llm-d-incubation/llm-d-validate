@@ -100,7 +100,7 @@ Expand a suite for its full scope and enabling declarations.
 <details>
 <summary>OpenAI Chat</summary>
 
-Basic, streaming, usage, reasoning, fields, choices, logprobs, answer budget, and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
+Basic, streaming, usage, reasoning, an unknown `reasoning_effort` refused, fields, choices, logprobs, answer budget, and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
 
 **Enabled by:** `chat_completions`; `chat_fields`, `chat_options`, `chat_reasoning_efforts`, `model.reasoning`.
 
@@ -120,9 +120,9 @@ Prompt-based completions, fields, limits, logprobs.
 <details>
 <summary>OpenAI Responses</summary>
 
-Basic, streaming, tools, options; stored responses and cancellation, or their clean refusal on a stateless stack; and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
+Basic, streaming, tools, options, an unknown `reasoning.effort` refused; stored responses and cancellation, or their clean refusal on a stateless stack; and which prompt the engine reads when `kv_transfer_params` forwards prompt token ids.
 
-**Enabled by:** `responses`; `responses_options`, `responses_features`, `stateful_responses`, `background_responses` or `stateless_responses`, `responses_compact`, `responses_input_tokens`.
+**Enabled by:** `responses`; `responses_options`, `responses_reasoning_efforts`, `responses_features`, `stateful_responses`, `background_responses` or `stateless_responses`, `responses_compact`, `responses_input_tokens`.
 
 </details>
 
@@ -130,7 +130,7 @@ Basic, streaming, tools, options; stored responses and cancellation, or their cl
 <details>
 <summary>Anthropic Messages</summary>
 
-Messages, event order, thinking, streamed thinking and effort, count_tokens, content drops, named request features served or refused (a tool search's `tool_reference` among them).
+Messages, event order, thinking, streamed thinking and effort, an invalid effort refused on a JSON and a streamed request, count_tokens, content drops, named request features served or refused (a tool search's `tool_reference` among them).
 
 **Enabled by:** `messages`; `messages_checks`, `messages_thinking`, `messages_efforts`, `count_tokens`, `messages_features`.
 
@@ -289,7 +289,7 @@ as `undeclared` without sending a request.
 | `priority` and flow-control effects | Not built: needs a bounded load experiment; header consumption skips as `requires_load` |
 | `chat_template_kwargs` effects, cache metric fallback | Not built: needs a template fixture and a metric contract |
 | Other Responses request options | Partly built: metadata echo, output logprobs, reasoning effort and structured output exist |
-| Valid `output_config.effort` reaching the model | Partly built: invalid-value rejection, an output-size effect probe (`messages_checks: [effort_effect]`) and `field_options.messages_effort_rendered` exist; the last needs prompt logprobs on Messages, which the LiteLLM gateway does not return |
+| Valid `output_config.effort` reaching the model | Partly built: invalid-value rejection (JSON and streamed, and on Chat and Responses too), an output-size effect probe (`messages_checks: [effort_effect]`) and `field_options.messages_effort_rendered` exist; the last needs prompt logprobs on Messages, which the LiteLLM gateway does not return |
 | Render pins measured on a real build | Not yet seeded: the relevant guide profiles declare render surfaces but omit render pins. [Declare placeholders and seed the pins](profile-provenance.md#seed-change-sentinels); an ordinary run skips undeclared pins |
 | Sanitized production-shaped prefix fixtures, cross-ingress render parity | Not built |
 | HTTP/2 framing | Not built: needs the `h2` package |
