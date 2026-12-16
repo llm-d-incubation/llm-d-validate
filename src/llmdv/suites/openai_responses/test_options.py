@@ -12,7 +12,13 @@ from ...evidence import journal
 from ...http.client import RecordingClient
 from ...profile.schema import RESPONSES_OPTIONS, RESPONSES_REASONING_EFFORTS, Ingress, Model
 from ...surfaces.base import Surface
-from ..conftest import budget_for, check_completion, check_json_response
+from ..conftest import (
+    INVALID_EFFORT,
+    budget_for,
+    check_completion,
+    check_invalid_effort,
+    check_json_response,
+)
 
 pytestmark = pytest.mark.surface("responses")
 
@@ -73,3 +79,13 @@ def test_response_reasoning_effort(client, surface, model, ingress, effort):
         text = surface.parse_completion(response).reasoning_text
         journal.record("reasoning_disabled", len(text), "zero reasoning characters", ok=not text)
         assert not text, "reasoning_effort=none returned reasoning"
+
+
+@pytest.mark.case_id("openai_responses.invalid_effort")
+def test_invalid_reasoning_effort_is_rejected(client, surface, model, ingress):
+    """An unknown `reasoning.effort` is refused, not dropped: dropped, no effort arrives."""
+    if not ingress.capabilities.responses_reasoning_efforts:
+        pytest.skip(f"[undeclared] ingress {ingress.id!r} declares no Responses effort values")
+    journal.record("sent_reasoning_effort", INVALID_EFFORT)
+    body = surface.minimal_body(model.public_id, 16, reasoning={"effort": INVALID_EFFORT})
+    check_invalid_effort(client, surface, ingress, body)

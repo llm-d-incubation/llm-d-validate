@@ -20,11 +20,13 @@ HEALTHY = {
     "unknown_beta": "accepted",
     "unknown_item": "accepted",
     "count_tokens_block": "accepted",
+    # The fake validates each surface's effort vocabulary the way vLLM does; completions has
+    # no effort field, so its probe is an extra field the server ignores.
     "unknown_enum_value": {
-        "chat_completions": "accepted",
+        "chat_completions": "rejected",
         "completions": "accepted",
         "messages": "rejected",
-        "responses": "accepted",
+        "responses": "rejected",
     },
 }
 CASES = {

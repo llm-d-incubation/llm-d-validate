@@ -331,3 +331,89 @@ def test_invalid_field_value_error_status_loads(tmp_path):
         profile = load(path)
 
     assert profile.ingress("fake").expected_error_status("invalid_field_value") == (400,)
+
+
+# The same refusal on the paths besides a JSON Messages request: a gateway can strip the effort on
+# one and keep it on another, so each path is its own case.
+OTHER_INVALID_EFFORT_CASES = [
+    pytest.param(
+        "test_streamed_invalid_effort",
+        "messages_efforts",
+        "anthropic_messages.invalid_effort_streaming",
+        "output_config",
+        id="messages-stream",
+    ),
+    pytest.param(
+        "test_invalid_reasoning_effort and openai_chat",
+        "chat_reasoning_efforts",
+        "openai_chat.invalid_effort",
+        "reasoning_effort",
+        id="chat",
+    ),
+    pytest.param(
+        "test_invalid_reasoning_effort and openai_responses",
+        "responses_reasoning_efforts",
+        "openai_responses.invalid_effort",
+        "reasoning",
+        id="responses",
+    ),
+]
+
+
+def _declare_efforts(tmp_path, fleet, capability):
+    path = write_profile(tmp_path, fleet)
+    raw = yaml.safe_load(path.read_text())
+    raw["capabilities"][capability] = ["high"]
+    path.write_text(yaml.safe_dump(raw))
+    return path
+
+
+@pytest.mark.parametrize("select,capability,case_id,field", OTHER_INVALID_EFFORT_CASES)
+def test_invalid_effort_on_other_paths_is_rejected(tmp_path, select, capability, case_id, field):
+    with FakeFleet() as fleet:
+        path = _declare_efforts(tmp_path, fleet, capability)
+        run_dir = tmp_path / "run"
+        code, records = run_suites(path, run_dir, "-k", select)
+
+    assert code == 0, records
+    (record,) = records
+    assert (record["case_id"], record["outcome"]) == (case_id, "pass")
+    exchange = json.loads((run_dir / "exchanges.jsonl").read_text().splitlines()[0])
+    assert "llmdv-not-an-effort" in json.dumps(exchange["request_body"][field])
+    checks = {check["name"]: check for check in record["checks"]}
+    assert checks["invalid_effort_generation"]["ok"] is True
+    assert checks["invalid_effort_rejection_status"]["ok"] is True
+
+
+@pytest.mark.parametrize("select,capability,case_id,field", OTHER_INVALID_EFFORT_CASES)
+def test_invalid_effort_on_other_paths_fails_when_dropped(
+    tmp_path, select, capability, case_id, field
+):
+    with FakeFleet(ignore_bad_effort=True) as fleet:
+        path = _declare_efforts(tmp_path, fleet, capability)
+        code, records = run_suites(path, tmp_path / "run", "-k", select)
+
+    assert code == 1, records
+    (record,) = records
+    assert (record["case_id"], record["outcome"]) == (case_id, "fail")
+    assert record["http_status"] == 200
+    check = next(c for c in record["checks"] if c["name"] == "invalid_effort_generation")
+    assert check["ok"] is False
+
+
+@pytest.mark.parametrize("select,capability,case_id,field", OTHER_INVALID_EFFORT_CASES)
+def test_invalid_effort_on_other_paths_skips_undeclared(
+    tmp_path, select, capability, case_id, field
+):
+    with FakeFleet() as fleet:
+        path = write_profile(tmp_path, fleet)
+        code, records = run_suites(path, tmp_path / "run", "-k", select)
+        assert not any(method == "POST" for method, _, _ in fleet.seen)
+
+    assert code == 0, records
+    (record,) = records
+    assert (record["case_id"], record["outcome"], record["skip_class"]) == (
+        case_id,
+        "skip",
+        "undeclared",
+    )

@@ -28,7 +28,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 from xml.sax.saxutils import escape
 
-from llmdv.profile.schema import MESSAGES_EFFORTS
+from llmdv.profile.schema import (
+    CHAT_REASONING_EFFORTS,
+    MESSAGES_EFFORTS,
+    RESPONSES_REASONING_EFFORTS,
+)
 from tests import transport_fakes
 from tests.fake_anthropic import map_error as anthropic_error
 from tests.fake_anthropic import reply as anthropic_reply
@@ -1754,17 +1758,29 @@ class FakeFleet:
                 ):
                     return bad(f"{token_field} must be non-negative", token_field)
 
-                output_config = body.get("output_config")
+                # Each surface's own effort field, validated against its vocabulary the way
+                # vLLM does (a literal_error naming the field); ignore_bad_effort is a layer
+                # that drops the field instead.
+                if path == "/v1/messages":
+                    effort_field, vocabulary = "output_config.effort", MESSAGES_EFFORTS
+                    holder = body.get("output_config")
+                    effort_key = "effort"
+                elif path == "/v1/responses":
+                    effort_field, vocabulary = "reasoning.effort", RESPONSES_REASONING_EFFORTS
+                    holder = body.get("reasoning")
+                    effort_key = "effort"
+                else:
+                    effort_field, vocabulary = "reasoning_effort", CHAT_REASONING_EFFORTS
+                    holder = body if path == "/v1/chat/completions" else None
+                    effort_key = "reasoning_effort"
                 if (
-                    path == "/v1/messages"
-                    and isinstance(output_config, dict)
-                    and "effort" in output_config
-                    and output_config["effort"] not in MESSAGES_EFFORTS
+                    isinstance(holder, dict)
+                    and effort_key in holder
+                    and holder[effort_key] not in vocabulary
                     and not fleet.ignore_bad_effort
                 ):
                     _, payload = bad(
-                        f"output_config.effort must be one of {list(MESSAGES_EFFORTS)}",
-                        "output_config.effort",
+                        f"{effort_field} must be one of {list(vocabulary)}", effort_field
                     )
                     return fleet.bad_effort_status, payload
 
