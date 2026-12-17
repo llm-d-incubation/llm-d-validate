@@ -39,8 +39,8 @@ capabilities:
   header_probe: true
 
 # INTENT: every agent session id the llm-d router reads (agent-identity, agent-lineage, session
-# affinity) reaches the backend unchanged. Codex 0.130's session_id is left out: header_echo only
-# allowlists names without underscores, and many proxies drop them.
+# affinity) reaches the backend unchanged. The router also reads session_id, but only as a
+# fallback for Codex 0.130 (current Codex sends session-id), so it is not declared.
 headers:
   x-claude-code-session-id:
     gateway: forwarded
