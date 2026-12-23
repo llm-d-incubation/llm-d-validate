@@ -41,6 +41,7 @@ from ..evidence.outcome import (
     known_summary,
     now,
     read_results,
+    unreachable,
 )
 from ..evidence.stack import stack_from_run
 from ..kube import KubeContext
@@ -91,6 +92,13 @@ def add_parser(subparsers, parents) -> None:
         default=None,
         help="parent directory for runs (default: ./runs); each run creates a fresh "
         "<profile>-<utc>-<unique-id> subdirectory",
+    )
+    verify.add_argument(
+        "--resume",
+        default=None,
+        metavar="RUN_DIR",
+        help="keep the passes of an earlier run and run every other selected case, in a new "
+        "run directory",
     )
     # The job parent reserves a fresh directory so it can recover a killed child's evidence.
     # This is not an alternate public output mode and must never accept an existing run.
@@ -479,6 +487,8 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
     )
     run.records, run.table = _summarise(run_dir, records, run.collected, run.profile)
     code = _map_pytest_exit(code, _SIGNALLED.is_set())
+    if unreachable(records):
+        return INTERRUPTED
     # Every failure was a local connection lost mid-run, its local port refusing connections:
     # the vantage point, not the fleet. A single real failure anywhere keeps exit 1.
     if code == TEST_FAILURES and environment_only(records):
@@ -594,6 +604,15 @@ def _finish(args: argparse.Namespace, run: _Run, code: int) -> int:
         emit(f"  {_lost_line(lost)}")
     if code == PREFLIGHT and outcome.connection_lost:
         emit("  Every failure was a lost local connection -- your environment, not the fleet.")
+        emit("")
+    for entry in outcome.unreachable:
+        emit(
+            f"  ingress {entry['ingress']!r} stopped answering after "
+            f"{entry['cases_before']} case(s), at {entry['case_id']}; "
+            f"{entry['cases_skipped']} later case(s) on it were skipped. "
+            f"Resume with: llmdv verify ... --resume {run_dir}"
+        )
+    if outcome.unreachable:
         emit("")
     if code != OK:
         return code
@@ -1128,6 +1147,8 @@ def _build_pytest_argv(
         argv += ["--llmdv-transcript-cap", str(args.transcript_cap)]
     if getattr(args, "artifact_sink", None):
         argv += ["--llmdv-artifact-sink", args.artifact_sink]
+    if getattr(args, "resume", None):
+        argv += ["--llmdv-resume", str(Path(args.resume).resolve())]
     if getattr(args, "verbose", 0) >= 1:
         argv += ["--llmdv-show-checks"]
     if args.kubeconfig:

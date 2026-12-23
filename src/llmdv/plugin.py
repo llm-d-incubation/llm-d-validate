@@ -22,8 +22,10 @@ from __future__ import annotations
 import dataclasses
 import difflib
 import functools
+import hashlib
 import json
 import re
+import time
 import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -59,6 +61,7 @@ from .profile.schema import (
     SkipClass,
     matches_case,
 )
+from .results.read import read as read_results
 from .results.record import ResultRecord, ResultsWriter, new_run_id
 from .surfaces.base import SURFACE_FEATURES, SURFACE_PATHS, SurfaceKind
 
@@ -261,6 +264,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         choices=["failures", "all"],
         help="write an evidence bundle for failures only (default) or every case",
     )
+    group.addoption(
+        "--llmdv-resume",
+        default=None,
+        help="an earlier run directory: keep its passing results and run every other case",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -332,6 +340,10 @@ def pytest_configure(config: pytest.Config) -> None:
     config._llmdv_results = None  # type: ignore[attr-defined]
     # Ingress id -> how its local connection was lost, once a case found it gone mid-run.
     config._llmdv_connection_lost = {}  # type: ignore[attr-defined]
+    # Ingress id -> consecutive failed cases that never connected, and, once it stopped
+    # answering, the case at which it was given up on.
+    config._llmdv_strikes = {}  # type: ignore[attr-defined]
+    config._llmdv_unreachable = {}  # type: ignore[attr-defined]
     if config._llmdv_run_dir:  # type: ignore[attr-defined]
         config._llmdv_run_dir.mkdir(parents=True, exist_ok=True)  # type: ignore[attr-defined]
         config._llmdv_results = ResultsWriter(  # type: ignore[attr-defined]
@@ -835,6 +847,7 @@ def _gate(request: pytest.FixtureRequest) -> None:
         pytest.skip(reason)
     # Decided during the run, so not in `gate`: `plan` must answer only what collection knows.
     _skip_if_connection_lost(request)
+    _skip_if_unreachable(request)
 
 
 def gate(
@@ -1016,6 +1029,137 @@ def _connection_lost(
             continue
         return owner, failed.transport_error or "no response"
     return None
+
+
+# ------------------------------------------------------------- unreachable ingresses
+
+UNREACHABLE_AFTER = 3  # consecutive failed cases that never connected
+UNREACHABLE_PROBES = 3
+UNREACHABLE_WAIT_S = 10.0
+# The request never reached a server, so nothing in the case can have caused the failure. A
+# read error or a dropped connection is left out: the request may be what crashed the server.
+NEVER_CONNECTED = ("ConnectError:", "ConnectTimeout:")
+
+
+def _count_unreachable(
+    config: Any, state: dict[str, Any], ingress: Ingress | None, failed: bool, case: str
+) -> None:
+    """Give up on an ingress after `UNREACHABLE_AFTER` cases in a row could not connect to it.
+
+    Verdicts are untouched: those cases stay failures. Only the cases after them are not run.
+    Loopback ingresses are left to `_connection_lost`.
+    """
+    client_ingresses = state.get("client_ingresses", {})
+    seen: dict[str, tuple[Ingress, list[Any]]] = {}
+    for recorded in state.get("clients") or []:
+        owner: Ingress | None = client_ingresses.get(id(recorded), ingress)
+        if owner is not None and recorded.exchanges:
+            seen.setdefault(owner.id, (owner, []))[1].extend(recorded.exchanges)
+
+    strikes: dict[str, int] = config._llmdv_strikes
+    for ingress_id, (owner, exchanges) in seen.items():
+        never = all(
+            e.status is None and (e.transport_error or "").startswith(NEVER_CONNECTED)
+            for e in exchanges
+        )
+        if not (failed and never) or preflight.is_local(owner):
+            strikes[ingress_id] = 0
+            continue
+        strikes[ingress_id] = strikes.get(ingress_id, 0) + 1
+        if strikes[ingress_id] < UNREACHABLE_AFTER:
+            continue
+        if _answers_again(owner):
+            strikes[ingress_id] = 0
+            continue
+        config._llmdv_unreachable[ingress_id] = case
+        state["unreachable"] = ingress_id
+        log.error(
+            "ingress %s stopped answering; skipping its remaining cases. Once it is back, "
+            "run verify again with --resume and this run's directory",
+            ingress_id,
+        )
+
+
+def _answers_again(ingress: Ingress) -> bool:
+    """Probe the health path a few times, spaced out, so that a short blip does not count."""
+    for attempt in range(UNREACHABLE_PROBES):
+        if attempt:
+            time.sleep(UNREACHABLE_WAIT_S)
+        if preflight.reachable(ingress)[0]:
+            return True
+    return False
+
+
+def _skip_if_unreachable(request: pytest.FixtureRequest) -> None:
+    given_up: dict[str, str] = getattr(request.config, "_llmdv_unreachable", {})
+    if not given_up:
+        return
+    if "ingress" in request.fixturenames:
+        target = request.getfixturevalue("ingress")
+    else:
+        target = _ingress_from_params(request.node, request.config._llmdv_profile)  # type: ignore[attr-defined]
+    if target is None or target.id not in given_up:
+        return
+    _ACTIVE.setdefault(request.node.nodeid, {})["unreachable"] = target.id
+    _mark_skip(request.node, SkipClass.REQUIRES_INSTRUMENTATION)
+    pytest.skip(
+        f"[{SkipClass.REQUIRES_INSTRUMENTATION.value}] ingress {target.id!r} stopped "
+        f"answering at case {given_up[target.id]!r}; not run"
+    )
+
+
+# ------------------------------------------------------------------ resume
+
+
+@pytest.hookimpl(specname="pytest_collection_modifyitems", trylast=True)
+def pytest_llmdv_resume(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Carry an earlier run's passes into this one, and run everything else selected.
+
+    results.jsonl is already a per-case checkpoint, so nothing else is saved. `resume.key`
+    keeps a pass from being carried across a different llmdv, profile, endpoint or model.
+    Last in line, so `-k`, `-m` and test sets have already narrowed `items`.
+    """
+    writer: ResultsWriter | None = getattr(config, "_llmdv_results", None)
+    profile: Profile | None = getattr(config, "_llmdv_profile", None)
+    if writer is None or profile is None:
+        return
+    target = [__version__, config._llmdv_profile_digest]  # type: ignore[attr-defined]
+    target += [[i.id, i.base_url, i.model.public_id] for i in profile.ingresses]
+    key = hashlib.sha256(json.dumps(target).encode()).hexdigest()
+    (config._llmdv_run_dir / "resume.key").write_text(key, encoding="utf-8")  # type: ignore[attr-defined]
+
+    source = config.getoption("--llmdv-resume")
+    if not source:
+        return
+    try:
+        earlier = (Path(source) / "resume.key").read_text(encoding="utf-8")
+    except OSError:
+        raise pytest.UsageError(f"--resume: {source} has no resume.key") from None
+    if earlier != key:
+        raise pytest.UsageError(
+            "--resume: that run used a different llmdv version, profile or endpoint address, "
+            "or a different model"
+        )
+    passed = {
+        row["nodeid"]: row
+        for row in read_results(Path(source) / "results.jsonl", [])
+        if row["outcome"] == "pass"
+    }
+    done = [item for item in items if item.nodeid in passed]
+    for item in done:
+        # Keeps its original run_id. Its evidence and exchanges stay in the earlier run.
+        writer.append(ResultRecord(**{**passed[item.nodeid], "evidence": None}))
+    items[:] = [item for item in items if item.nodeid not in passed]
+    config.hook.pytest_deselected(items=done)
+    config._llmdv_carried = len(done)  # type: ignore[attr-defined]
+    log.info("resume: carried %d passing case(s); running %d", len(done), len(items))
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """A resume with nothing left to run succeeded; pytest would call it 'no tests'."""
+    carried = getattr(session.config, "_llmdv_carried", 0)
+    if carried and exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED:
+        session.exitstatus = pytest.ExitCode.OK
 
 
 def _has_capability(declared: Ingress | Profile, name: str, surface: str) -> bool:
@@ -1216,6 +1360,9 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
             "the port accepts again"
         )
         log.error("%s", reason)
+    else:
+        case = case_marker.args[0] if case_marker and case_marker.args else item.nodeid
+        _count_unreachable(config, state, ingress, report.failed, case)
 
     # The profile's triage of this result, if it has one. Computed from the same checks the
     # record carries, so a reader can verify the label against the evidence beside it.
@@ -1328,6 +1475,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
                 known_failure=known_failure,
                 partial_evidence=partial_evidence,
                 connection_lost=state.get("connection_lost"),
+                unreachable=state.get("unreachable"),
             )
         )
     _ACTIVE.pop(item.nodeid, None)

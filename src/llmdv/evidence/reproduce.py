@@ -98,7 +98,8 @@ def write(
 def rewrite_argv(argv: list[str], profile_flag_value: str) -> list[str]:
     """The original argv with --profile repointed at the archived copy.
 
-    Strip output locations, including the job parent's private directory reservation.
+    Strip output locations, including the job parent's private directory reservation, and
+    `--resume`: a replay runs every case, not what one earlier run left over.
     """
     out: list[str] = []
     skip_next = False
@@ -117,10 +118,10 @@ def rewrite_argv(argv: list[str], profile_flag_value: str) -> list[str]:
         if token.startswith("--profile="):
             out += ["--profile", profile_flag_value]
             continue
-        if token in {"--local-output", "--run-dir"}:
+        if token in {"--local-output", "--run-dir", "--resume"}:
             skip_next = True
             continue
-        if token.startswith(("--local-output=", "--run-dir=")):
+        if token.startswith(("--local-output=", "--run-dir=", "--resume=")):
             continue
         out.append(token)
     return out

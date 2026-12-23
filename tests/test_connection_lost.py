@@ -54,7 +54,8 @@ def _verify(tmp_path: Path, profile: Path, *, non_local: bool = False):
     # The fake only listens on loopback, so a non-local ingress is the same fake with the
     # predicate saying otherwise, in the child process that runs the suite.
     script = (
-        "import sys; from llmdv import preflight; preflight.is_local = lambda ingress: False; "
+        "import sys; from llmdv import plugin, preflight; plugin.UNREACHABLE_WAIT_S = 0; "
+        "preflight.is_local = lambda ingress: False; "
         "from llmdv.cli.main import main; sys.exit(main(sys.argv[1:]))"
     )
     return _run_python(script, args)
@@ -136,12 +137,14 @@ def test_a_real_failure_before_the_loss_still_exits_1(tmp_path):
 def test_a_non_local_ingress_losing_its_connection_stays_a_fleet_result(tmp_path):
     with FakeFleet(go_dark_after=PRECHECK_POSTS + 3) as fleet:
         result = _verify(tmp_path, _profile(tmp_path, fleet), non_local=True)
-    assert result.returncode == 1, result.stderr
 
     records = _records(tmp_path)
     assert [r for r in records if r["outcome"] in ("fail", "error")]
     assert not [r for r in records if r.get("connection_lost")]
-    assert not [r for r in records if r.get("skip_class") == "requires_instrumentation"]
+    # The verdicts stay the fleet's; only cases after the ingress was given up on are not run.
+    skipped = [r for r in records if r.get("skip_class") == "requires_instrumentation"]
+    assert all("stopped answering" in r["reason"] for r in skipped)
+    assert result.returncode == (6 if skipped else 1), result.stderr
     assert _outcome(tmp_path)["connection_lost"] == []
 
 

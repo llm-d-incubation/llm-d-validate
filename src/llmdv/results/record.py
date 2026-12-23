@@ -88,6 +88,9 @@ class ResultRecord:
     # and on each later case skipped for it. Set only for a loopback ingress whose health path
     # stopped answering mid-run: these rows say nothing about the fleet.
     connection_lost: str | None = None
+    # The non-local ingress that stopped answering mid-run, on the 3rd consecutive
+    # never-connected failure and on each later case skipped for it.
+    unreachable: str | None = None
 
     def __post_init__(self) -> None:
         if not self.ts:

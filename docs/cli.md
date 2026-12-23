@@ -175,7 +175,7 @@ Separating environment problems from fleet problems is the point of having more 
 | `3` | `environment` | your environment, not the fleet: preflight unsatisfied (nothing was tested), a local connection lost mid-run with no fleet failure, or a results store that cannot be used as configured |
 | `4` | `internal` | an internal error: a defect in llmdv itself |
 | `5` | `ok` | verification passed, but results or the notification were not delivered |
-| `6` | `interrupted` | stopped by SIGINT or SIGTERM, e.g. a run budget or a pod being stopped; what finished is kept and published |
+| `6` | `interrupted` | stopped by SIGINT or SIGTERM, or an ingress stopped answering mid-run; what finished is kept and published |
 
 The class is `verification.class` in `outcome.json`; `publication` says what happened to the
 results. A code `llmdv` never returns itself, such as `137` after an OOM kill, is class `crashed`.
@@ -218,6 +218,19 @@ Everything else stays a fleet result, exit `1`, with no case skipped:
 A local server whose process exits also leaves a refusing port, and is reported as a lost
 connection. `outcome.json` lists each lost ingress under `connection_lost` with the case that
 found it and the counts before and after.
+
+### An ingress that stops answering
+
+When three cases in a row cannot connect to a non-local ingress (`ConnectError` or
+`ConnectTimeout`) and it then fails three health probes, ten seconds apart, its remaining cases
+are skipped as `requires_instrumentation`. Other ingresses keep running, and the failures already
+recorded stay failures. `outcome.json` lists each given-up ingress under `unreachable`, and the
+run exits `6` (interrupted) so `--resume` can finish it.
+
+`llmdv verify ... --resume RUN_DIR` starts a new run that keeps `RUN_DIR`'s passing results and
+runs every other selected case. It refuses a run made with a different `llmdv` version, profile,
+endpoint address or model id. It cannot tell that a fleet was redeployed behind the same address, and a
+carried pass keeps its exchanges in `RUN_DIR`.
 
 ## Skip classes
 
@@ -263,6 +276,7 @@ runs/<profile>-<utc-timestamp>-<unique-id>/  # echoed in the banner and the summ
                                  # builds seen behind each ingress (system_fingerprint, versions)
   alerts.json                    # llmdv job only: verdicts joined with the comparison
   results.jsonl                  # schema llmdv.results/1: one record per case, with its checks
+  resume.key                     # hash of what --resume requires to be unchanged
   exchanges.jsonl                # every request/response with ingress, kind and case metadata
   summary.md                     # the per-ingress table and the attribution reading
   llmdv.log                      # always full DEBUG, redacted
