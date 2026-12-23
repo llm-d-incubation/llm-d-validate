@@ -1072,6 +1072,7 @@ def _count_unreachable(
             strikes[ingress_id] = 0
             continue
         config._llmdv_unreachable[ingress_id] = case
+        state["unreachable"] = ingress_id
         log.error(
             "ingress %s stopped answering; skipping its remaining cases. Once it is back, "
             "run verify again with --resume and this run's directory",
@@ -1099,6 +1100,7 @@ def _skip_if_unreachable(request: pytest.FixtureRequest) -> None:
         target = _ingress_from_params(request.node, request.config._llmdv_profile)  # type: ignore[attr-defined]
     if target is None or target.id not in given_up:
         return
+    _ACTIVE.setdefault(request.node.nodeid, {})["unreachable"] = target.id
     _mark_skip(request.node, SkipClass.REQUIRES_INSTRUMENTATION)
     pytest.skip(
         f"[{SkipClass.REQUIRES_INSTRUMENTATION.value}] ingress {target.id!r} stopped "
@@ -1473,6 +1475,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
                 known_failure=known_failure,
                 partial_evidence=partial_evidence,
                 connection_lost=state.get("connection_lost"),
+                unreachable=state.get("unreachable"),
             )
         )
     _ACTIVE.pop(item.nodeid, None)

@@ -41,6 +41,7 @@ from ..evidence.outcome import (
     known_summary,
     now,
     read_results,
+    unreachable,
 )
 from ..evidence.stack import stack_from_run
 from ..kube import KubeContext
@@ -486,6 +487,8 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
     )
     run.records, run.table = _summarise(run_dir, records, run.collected, run.profile)
     code = _map_pytest_exit(code, _SIGNALLED.is_set())
+    if unreachable(records):
+        return INTERRUPTED
     # Every failure was a local connection lost mid-run, its local port refusing connections:
     # the vantage point, not the fleet. A single real failure anywhere keeps exit 1.
     if code == TEST_FAILURES and environment_only(records):
@@ -601,6 +604,15 @@ def _finish(args: argparse.Namespace, run: _Run, code: int) -> int:
         emit(f"  {_lost_line(lost)}")
     if code == PREFLIGHT and outcome.connection_lost:
         emit("  Every failure was a lost local connection -- your environment, not the fleet.")
+        emit("")
+    for entry in outcome.unreachable:
+        emit(
+            f"  ingress {entry['ingress']!r} stopped answering after "
+            f"{entry['cases_before']} case(s), at {entry['case_id']}; "
+            f"{entry['cases_skipped']} later case(s) on it were skipped. "
+            f"Resume with: llmdv verify ... --resume {run_dir}"
+        )
+    if outcome.unreachable:
         emit("")
     if code != OK:
         return code

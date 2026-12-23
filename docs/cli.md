@@ -175,7 +175,7 @@ Separating environment problems from fleet problems is the point of having more 
 | `3` | `environment` | your environment, not the fleet: preflight unsatisfied (nothing was tested), a local connection lost mid-run with no fleet failure, or a results store that cannot be used as configured |
 | `4` | `internal` | an internal error: a defect in llmdv itself |
 | `5` | `ok` | verification passed, but results or the notification were not delivered |
-| `6` | `interrupted` | stopped by SIGINT or SIGTERM, e.g. a run budget or a pod being stopped; what finished is kept and published |
+| `6` | `interrupted` | stopped by SIGINT or SIGTERM, or an ingress stopped answering mid-run; what finished is kept and published |
 
 The class is `verification.class` in `outcome.json`; `publication` says what happened to the
 results. A code `llmdv` never returns itself, such as `137` after an OOM kill, is class `crashed`.
@@ -223,7 +223,9 @@ found it and the counts before and after.
 
 When three cases in a row cannot connect to a non-local ingress (`ConnectError` or
 `ConnectTimeout`) and it then fails three health probes, ten seconds apart, its remaining cases
-are skipped as `requires_instrumentation`. The failures already recorded stay failures.
+are skipped as `requires_instrumentation`. Other ingresses keep running, and the failures already
+recorded stay failures. `outcome.json` lists each given-up ingress under `unreachable`, and the
+run exits `6` (interrupted) so `--resume` can finish it.
 
 `llmdv verify ... --resume RUN_DIR` starts a new run that keeps `RUN_DIR`'s passing results and
 runs every other selected case. It refuses a run made with a different `llmdv` version, profile,
