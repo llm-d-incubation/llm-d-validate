@@ -219,6 +219,17 @@ A local server whose process exits also leaves a refusing port, and is reported 
 connection. `outcome.json` lists each lost ingress under `connection_lost` with the case that
 found it and the counts before and after.
 
+### An ingress that stops answering
+
+When three cases in a row cannot connect to a non-local ingress (`ConnectError` or
+`ConnectTimeout`) and it then fails three health probes, ten seconds apart, its remaining cases
+are skipped as `requires_instrumentation`. The failures already recorded stay failures.
+
+`llmdv verify ... --resume RUN_DIR` starts a new run that keeps `RUN_DIR`'s passing results and
+runs every other selected case. It refuses a run made with a different `llmdv` version, profile,
+endpoint address or model id. It cannot tell that a fleet was redeployed behind the same address, and a
+carried pass keeps its exchanges in `RUN_DIR`.
+
 ## Skip classes
 
 Every skip carries one of six classes, never collapsed: a matrix that merges "the fleet does not
@@ -263,6 +274,7 @@ runs/<profile>-<utc-timestamp>-<unique-id>/  # echoed in the banner and the summ
                                  # builds seen behind each ingress (system_fingerprint, versions)
   alerts.json                    # llmdv job only: verdicts joined with the comparison
   results.jsonl                  # schema llmdv.results/1: one record per case, with its checks
+  resume.key                     # hash of what --resume requires to be unchanged
   exchanges.jsonl                # every request/response with ingress, kind and case metadata
   summary.md                     # the per-ingress table and the attribution reading
   llmdv.log                      # always full DEBUG, redacted
