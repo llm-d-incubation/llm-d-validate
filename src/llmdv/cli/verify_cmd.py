@@ -303,6 +303,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     run.outcome.write(run_dir)
 
     # SIGTERM (a stopped pod, the run budget) is handled like Ctrl-C: stop, then record and publish.
+    _SIGNALLED.clear()
     signal.signal(signal.SIGTERM, _interrupt)
     signal.signal(signal.SIGINT, _interrupt)
     try:
@@ -518,8 +519,10 @@ def _finish(args: argparse.Namespace, run: _Run, code: int) -> int:
     Precedence: the verification code if it is non-zero, so a test failure is never masked by
     a delivery failure; otherwise NOT_DELIVERED if publication failed; otherwise OK.
     """
-    # A second signal must not cut publication short.
+    # Once finalization starts, no signal may cut it short: Ctrl-C is ignored like SIGTERM.
+    # `llmdv job` bounds how long this may take, and kills verify when it runs over.
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     run_dir, outcome = run.run_dir, run.outcome
     if run.ran_pytest and not run.records:
         # pytest itself, or the strict normal read, may have stopped before handing records
@@ -606,6 +609,10 @@ _SIGNALLED = threading.Event()
 
 
 def _interrupt(signum, frame) -> None:
+    # Only the first signal stops the run. Raising again would abort the unwinding, which
+    # records what finished, before _finish starts ignoring signals.
+    if _SIGNALLED.is_set():
+        return
     _SIGNALLED.set()
     raise KeyboardInterrupt
 
