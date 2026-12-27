@@ -41,6 +41,7 @@ from ..evidence.outcome import (
     known_summary,
     now,
     read_results,
+    resumed,
     unreachable,
 )
 from ..evidence.stack import stack_from_run
@@ -487,7 +488,7 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
     )
     run.records, run.table = _summarise(run_dir, records, run.collected, run.profile)
     code = _map_pytest_exit(code, _SIGNALLED.is_set())
-    if unreachable(records):
+    if code == TEST_FAILURES and unreachable(records):
         return INTERRUPTED
     # Every failure was a local connection lost mid-run, its local port refusing connections:
     # the vantage point, not the fleet. A single real failure anywhere keeps exit 1.
@@ -606,12 +607,7 @@ def _finish(args: argparse.Namespace, run: _Run, code: int) -> int:
         emit("  Every failure was a lost local connection -- your environment, not the fleet.")
         emit("")
     for entry in outcome.unreachable:
-        emit(
-            f"  ingress {entry['ingress']!r} stopped answering after "
-            f"{entry['cases_before']} case(s), at {entry['case_id']}; "
-            f"{entry['cases_skipped']} later case(s) on it were skipped. "
-            f"Resume with: llmdv verify ... --resume {run_dir}"
-        )
+        emit(f"  {_unreachable_line(entry)} Resume with: llmdv verify ... --resume {run_dir}")
     if outcome.unreachable:
         emit("")
     if code != OK:
@@ -1331,6 +1327,36 @@ def _lost_section(records: list[dict]) -> list[str]:
     ]
 
 
+def _unreachable_line(entry: dict) -> str:
+    """One plain sentence on a non-local ingress that stopped answering mid-run."""
+    return (
+        f"ingress {entry['ingress']!r} stopped answering after "
+        f"{entry['cases_before']} case(s), at {entry['case_id']}; "
+        f"{entry['cases_skipped']} later case(s) on it were skipped."
+    )
+
+
+def _unreachable_section(records: list[dict]) -> list[str]:
+    """summary.md's account of non-local ingresses that stopped answering mid-run, or nothing."""
+    given_up = unreachable(records)
+    if not given_up:
+        return []
+    return [
+        "## unreachable ingress",
+        "",
+        *[f"- {_unreachable_line(entry)}" for entry in given_up],
+        "",
+    ]
+
+
+def _resumed_lines(records: list[dict]) -> list[str]:
+    """summary.md header line noting when results were carried from an earlier run."""
+    info = resumed(records)
+    if not info:
+        return []
+    return [f"resumed: from {info['from']} ({info['carried']} case(s) carried)"]
+
+
 def _pod_log_section(collection) -> list[str]:
     """How to read the logs, or why there are none. Never both, and never neither.
 
@@ -1437,6 +1463,7 @@ def _summarise(
         f"profile: {records[0].get('profile')}",
         f"digest:  {records[0].get('profile_digest')}",
         f"run_id:  {records[0].get('run_id')}",
+        *_resumed_lines(records),
         "",
         *table,
         "",
@@ -1446,6 +1473,7 @@ def _summarise(
         *_known_lines(records, profile),
         "",
         *_lost_section(records),
+        *_unreachable_section(records),
         *_per_layer_counts(records, ingresses),
         *_delta_section(grid, ingresses),
         *_pod_log_section(collection),

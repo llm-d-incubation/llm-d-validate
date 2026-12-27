@@ -56,6 +56,8 @@ class Outcome:
     connection_lost: list[dict[str, Any]] = field(default_factory=list)
     # Non-local ingresses that stopped answering mid-run: see unreachable() below.
     unreachable: list[dict[str, Any]] = field(default_factory=list)
+    # When resumed from an earlier run: {"from": <source_run_id>, "carried": <count>}.
+    resumed: dict[str, Any] | None = None
     # Failures the profile's `known_failures` cover, by issue, and the ones whose fix should
     # already have landed. A subset of the failures above, never a deduction from them.
     known: dict[str, Any] = field(default_factory=dict)
@@ -71,6 +73,7 @@ class Outcome:
         self.known = known_summary(records, entries)
         self.connection_lost = connection_lost(records)
         self.unreachable = unreachable(records)
+        self.resumed = resumed(records)
         self.partial_evidence = sum(1 for record in records if record.get("partial_evidence"))
 
     def to_dict(self) -> dict[str, Any]:
@@ -180,6 +183,14 @@ def unreachable(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(found.values())
 
 
+def resumed(records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """When a run resumed an earlier run: its source run id and how many passes were carried."""
+    carried = [record for record in records if record.get("carried_from")]
+    if not carried:
+        return None
+    return {"from": carried[0]["carried_from"], "carried": len(carried)}
+
+
 def _known_fields(record: dict[str, Any]) -> dict[str, Any]:
     """The label on a failure entry, in the same shape the record carries it."""
     known = record.get("known_failure") or {}
@@ -268,6 +279,8 @@ def _shape_problem(body: Any) -> str | None:
         isinstance(given_up, list) and all(isinstance(entry, dict) for entry in given_up)
     ):
         return "`unreachable` is not a list of objects"
+    if body.get("resumed") is not None and not isinstance(body["resumed"], dict):
+        return "`resumed` is not an object"
     problems = body.get("preflight_problems")
     if problems is not None and not (
         isinstance(problems, list) and all(isinstance(problem, str) for problem in problems)

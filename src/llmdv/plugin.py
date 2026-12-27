@@ -1056,8 +1056,11 @@ def _count_unreachable(
         if owner is not None and recorded.exchanges:
             seen.setdefault(owner.id, (owner, []))[1].extend(recorded.exchanges)
 
+    given_up: dict[str, str] = config._llmdv_unreachable
     strikes: dict[str, int] = config._llmdv_strikes
     for ingress_id, (owner, exchanges) in seen.items():
+        if ingress_id in given_up:
+            continue
         never = all(
             e.status is None and (e.transport_error or "").startswith(NEVER_CONNECTED)
             for e in exchanges
@@ -1090,6 +1093,15 @@ def _answers_again(ingress: Ingress) -> bool:
     return False
 
 
+def _raise_unreachable_skip(node: pytest.Item, ingress_id: str, trigger: str) -> None:
+    _ACTIVE.setdefault(node.nodeid, {})["unreachable"] = ingress_id
+    _mark_skip(node, SkipClass.REQUIRES_INSTRUMENTATION)
+    pytest.skip(
+        f"[{SkipClass.REQUIRES_INSTRUMENTATION.value}] ingress {ingress_id!r} stopped "
+        f"answering at case {trigger!r}; not run"
+    )
+
+
 def _skip_if_unreachable(request: pytest.FixtureRequest) -> None:
     given_up: dict[str, str] = getattr(request.config, "_llmdv_unreachable", {})
     if not given_up:
@@ -1100,15 +1112,13 @@ def _skip_if_unreachable(request: pytest.FixtureRequest) -> None:
         target = _ingress_from_params(request.node, request.config._llmdv_profile)  # type: ignore[attr-defined]
     if target is None or target.id not in given_up:
         return
-    _ACTIVE.setdefault(request.node.nodeid, {})["unreachable"] = target.id
-    _mark_skip(request.node, SkipClass.REQUIRES_INSTRUMENTATION)
-    pytest.skip(
-        f"[{SkipClass.REQUIRES_INSTRUMENTATION.value}] ingress {target.id!r} stopped "
-        f"answering at case {given_up[target.id]!r}; not run"
-    )
+    _raise_unreachable_skip(request.node, target.id, given_up[target.id])
 
 
 # ------------------------------------------------------------------ resume
+
+# Cases whose verdict depends on the rest of the run or live fleet state must always rerun.
+ALWAYS_RERUN_PHASES = {"logs", "metrics"}
 
 
 @pytest.hookimpl(specname="pytest_collection_modifyitems", trylast=True)
@@ -1145,11 +1155,27 @@ def pytest_llmdv_resume(config: pytest.Config, items: list[pytest.Item]) -> None
         for row in read_results(Path(source) / "results.jsonl", [])
         if row["outcome"] == "pass"
     }
-    done = [item for item in items if item.nodeid in passed]
+    done = [
+        item
+        for item in items
+        if item.nodeid in passed and phase_of(item) not in ALWAYS_RERUN_PHASES
+    ]
+    done_ids = {item.nodeid for item in done}
+    new_id = getattr(config, "_llmdv_run_id", None)
     for item in done:
-        # Keeps its original run_id. Its evidence and exchanges stay in the earlier run.
-        writer.append(ResultRecord(**{**passed[item.nodeid], "evidence": None}))
-    items[:] = [item for item in items if item.nodeid not in passed]
+        row = passed[item.nodeid]
+        # New run_id so comparisons treat this as a new run; original stays in carried_from.
+        writer.append(
+            ResultRecord(
+                **{
+                    **row,
+                    "run_id": new_id or row["run_id"],
+                    "carried_from": row["run_id"],
+                    "evidence": None,
+                }
+            )
+        )
+    items[:] = [item for item in items if item.nodeid not in done_ids]
     config.hook.pytest_deselected(items=done)
     config._llmdv_carried = len(done)  # type: ignore[attr-defined]
     log.info("resume: carried %d passing case(s); running %d", len(done), len(items))
@@ -1224,6 +1250,9 @@ def client_factory(request: pytest.FixtureRequest, profile: Profile):
     built: list[Any] = []
 
     def make(ingress_id: str):
+        given_up: dict[str, str] = getattr(request.config, "_llmdv_unreachable", {})
+        if ingress_id in given_up:
+            _raise_unreachable_skip(request.node, ingress_id, given_up[ingress_id])
         target = profile.ingress(ingress_id)
         http = client_for(
             target,

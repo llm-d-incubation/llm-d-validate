@@ -105,8 +105,21 @@ def test_an_ingress_that_stops_answering_is_given_up_on_and_resume_finishes(tmp_
     second = _records(tmp_path, "resumed")
     assert sorted(r["nodeid"] for r in second) == sorted(r["nodeid"] for r in first)
     assert not [r for r in second if r["outcome"] in ("fail", "error")]
-    carried = {r["nodeid"] for r in second if r["run_id"] == first[0]["run_id"]}
+    resumed_outcome = _outcome(tmp_path, "resumed")
+    carried = {
+        r["nodeid"]
+        for r in second
+        if r.get("carried_from") == first[0]["run_id"]
+        and r["run_id"] == resumed_outcome["run_id"]
+        and r["run_id"] != first[0]["run_id"]
+    }
     assert carried == passed
+    assert resumed_outcome["resumed"] == {"from": first[0]["run_id"], "carried": len(passed)}
+    broken_summary = (only_run(tmp_path / "broken") / "summary.md").read_text(encoding="utf-8")
+    assert "## unreachable ingress" in broken_summary
+    assert "'fake' stopped answering" in broken_summary
+    resumed_summary = (only_run(tmp_path / "resumed") / "summary.md").read_text(encoding="utf-8")
+    assert f"resumed: from {first[0]['run_id']} ({len(passed)} case(s) carried)" in resumed_summary
 
 
 def test_a_short_blip_does_not_give_up(tmp_path):
@@ -416,5 +429,106 @@ def test_resume_finishes_after_hard_kill(tmp_path):
     second = _records(tmp_path, "resumed")
     assert not [r for r in second if r["outcome"] in ("fail", "error")]
     assert len(second) > len(passed_before)
-    carried = {r["nodeid"] for r in second if r["run_id"] == passed_before[0]["run_id"]}
+    resumed_outcome = _outcome(tmp_path, "resumed")
+    carried = {
+        r["nodeid"]
+        for r in second
+        if r.get("carried_from") == passed_before[0]["run_id"]
+        and r["run_id"] == resumed_outcome["run_id"]
+        and r["run_id"] != passed_before[0]["run_id"]
+    }
     assert {r["nodeid"] for r in passed_before}.issubset(carried)
+    assert resumed_outcome["resumed"] == {
+        "from": passed_before[0]["run_id"],
+        "carried": len(carried),
+    }
+
+
+def test_job_compare_with_resume_reports_regression_under_new_run_id(tmp_path):
+    """Carried rows get the new run_id so `job --compare --resume` compares against the baseline."""
+    import pytest
+
+    from tests.fakes import FakeS3, FakeSlack, s3_env
+
+    pytest.importorskip("boto3", reason="the s3 extra is not installed")
+    store_uri = "s3://results/nightly"
+    profile = tmp_path / "fake.yaml"
+
+    def _run_job(fleet: FakeFleet, store: FakeS3, slack: FakeSlack, work: Path, extra=()):
+        profile.write_text(profile_yaml(fleet.base_url, fleet.model), encoding="utf-8")
+        args = [
+            "job", "--profile", str(profile), "--work-dir", str(work),
+            "--remote-output", store_uri, "--pod-logs", "off",
+            "-k", "test_chat_basic", *extra,
+        ]  # fmt: skip
+        env = {
+            "PYTHONPATH": str(SRC),
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "NO_PROXY": "127.0.0.1,localhost",
+            "LLMDV_NOTIFY_WEBHOOK": f"{slack.base_url}/services/x",
+            **s3_env(store),
+        }
+        for key in ("SYSTEMROOT", "SystemRoot", "COMSPEC", "ComSpec", "TEMP", "TMP"):
+            if key in os.environ:
+                env[key] = os.environ[key]
+        return subprocess.run(  # noqa: S603 - fixed interpreter and args
+            [sys.executable, "-m", "llmdv.cli.main", *args],
+            capture_output=True,
+            text=True,
+            cwd=SRC.parent,
+            env=env,
+        )
+
+    # First run: healthy baseline published to store.
+    with FakeFleet() as healthy, FakeS3() as store, FakeSlack() as slack:
+        first_work = tmp_path / "work1"
+        first = _run_job(healthy, store, slack, first_work)
+        assert first.returncode == 0, first.stderr
+        baseline_dir = next(first_work.glob("*/outcome.json")).parent
+        baseline_id = json.loads((baseline_dir / "outcome.json").read_text())["run_id"]
+
+        # Partial earlier run carrying only test_chat_basic (pass) so the second run carries it
+        # and executes test_chat_max_tokens against the defective fleet.
+        partial = tmp_path / "partial"
+        partial.mkdir()
+        (partial / "resume.key").write_text((baseline_dir / "resume.key").read_text())
+        baseline_rows = [
+            json.loads(line)
+            for line in (baseline_dir / "results.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        carried_rows = [
+            r
+            for r in baseline_rows
+            if "test_chat_basic_parses_with_pinned_openai_sdk" not in r["nodeid"]
+        ]
+        assert carried_rows and len(carried_rows) < len(baseline_rows)
+        (partial / "results.jsonl").write_text(
+            "\n".join(json.dumps(r) for r in carried_rows) + "\n",
+            encoding="utf-8",
+        )
+
+        # Second run: same address, defective fleet, --compare --resume partial.
+        healthy.abort_finish_reason = True
+        second_work = tmp_path / "work2"
+        second = _run_job(
+            healthy, store, slack, second_work, extra=("--compare", "--resume", str(partial))
+        )
+        assert second.returncode == 1, second.stderr
+
+    new_dir = next(second_work.glob("*/outcome.json")).parent
+    new_outcome = json.loads((new_dir / "outcome.json").read_text())
+    assert new_outcome["run_id"] != baseline_id
+    assert (new_dir / "comparison.json").is_file()
+    assert (new_dir / "comparison.md").is_file()
+    comparison_md = (new_dir / "comparison.md").read_text(encoding="utf-8")
+    assert "no new regressions" not in comparison_md.lower()
+    assert new_outcome["resumed"] == {"from": baseline_id, "carried": len(carried_rows)}
+    published_comparisons = [
+        k for k in store.order if k.endswith(f"/{new_outcome['run_id']}/comparison.md")
+    ]
+    assert published_comparisons
+    assert (
+        f"resumed from {baseline_id}: {len(carried_rows)} case(s) carried"
+        in slack.received[-1]["text"]
+    )
