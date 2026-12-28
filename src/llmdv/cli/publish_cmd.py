@@ -17,7 +17,7 @@ import yaml
 
 from ..evidence import dashboard
 from ..evidence import outcome as outcome_file
-from ..evidence.outcome import now, read_results, summarise
+from ..evidence.outcome import now, read_results, summarise, unreachable
 from ..http.redact import scrub
 from ..log.setup import get_logger
 from ..output.remote import (
@@ -150,7 +150,9 @@ def record_verdict(run_dir: Path, body: dict, exit_code: int | None) -> list[str
     if verification.get("exit_code") is not None:
         return None
     unreadable: list[str] = []
-    counts, skips, failures = summarise(read_results(run_dir, unreadable))
+    records = read_results(run_dir, unreadable)
+    counts, skips, failures = summarise(records)
+    body["unreachable"] = unreachable(records)
     verification.update(
         exit_code=exit_code, **{"class": class_of(exit_code)}, counts=counts, skips=skips,
         failures=failures,

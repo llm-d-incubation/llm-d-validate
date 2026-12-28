@@ -21,6 +21,7 @@ from ..compare.archive import (
     InvalidRun,
     NoSuchRun,
     UnsafeName,
+    baseline_identity,
     declaration_diff,
     list_runs,
     pick_pair,
@@ -137,7 +138,7 @@ def _compare_run(
         for candidate in reversed(runs):
             if candidate == _run_id(after):
                 continue
-            candidate_identity = read_identity(source, profile, candidate)
+            candidate_identity = baseline_identity(source, profile, candidate)
             if (
                 candidate_identity
                 and isinstance(current_identity, dict)
@@ -158,12 +159,12 @@ def _compare_run(
             raise NoSuchRun("no earlier run has this run's configuration identity")
         chosen.reverse()
     if baseline:
-        baseline_identity = read_identity(source, profile, chosen[0])
-        if isinstance(current_identity, dict) and baseline_identity:
+        named_identity = read_identity(source, profile, chosen[0])
+        if isinstance(current_identity, dict) and named_identity:
             mismatch = [
                 key
                 for key in CONFIGURATION_DIMENSIONS
-                if current_identity.get(key) != baseline_identity.get(key)
+                if current_identity.get(key) != named_identity.get(key)
             ]
             if mismatch:
                 raise NoSuchRun("baseline identity differs in: " + ", ".join(mismatch))
@@ -319,7 +320,7 @@ def run(args: argparse.Namespace) -> int:
             compatible = [
                 run_id
                 for run_id in runs[:-1]
-                if (candidate := read_identity(args.source, args.profile, run_id))
+                if (candidate := baseline_identity(args.source, args.profile, run_id))
                 and all(
                     candidate.get(key) == after_identity.get(key)
                     for key in CONFIGURATION_DIMENSIONS

@@ -15,11 +15,14 @@ import json
 from pathlib import Path
 
 from ..http.redact import scrub
+from ..log.setup import get_logger
 from ..output import manifest
 from ..output.paths import UnsafeName as UnsafeName
 from ..output.paths import contained_path, safe
 from ..output.remote import UnsupportedRemote, parse_remote_uri
 from ..results.read import OUTCOMES, UnreadableSchema, check_schema
+
+log = get_logger("compare.archive")
 
 
 class NoSuchRun(Exception):
@@ -280,6 +283,20 @@ def read_trigger(uri: str, profile: str, run_id: str) -> str | None:
 
 def read_identity(uri: str, profile: str, run_id: str) -> dict | None:
     identity = (read_outcome(uri, profile, run_id) or {}).get("identity")
+    return identity if isinstance(identity, dict) and identity else None
+
+
+def baseline_identity(uri: str, profile: str, run_id: str) -> dict | None:
+    """The identity an automatic baseline is matched on, or None when the run cannot be one.
+
+    A run that gave up on an ingress has skips where verdicts should be, so a later failure
+    would not read as new against it. `--baseline` can still name it.
+    """
+    body = read_outcome(uri, profile, run_id) or {}
+    if body.get("unreachable"):
+        log.info("not using %s as a baseline: an ingress stopped answering in it", run_id)
+        return None
+    identity = body.get("identity")
     return identity if isinstance(identity, dict) and identity else None
 
 

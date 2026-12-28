@@ -39,6 +39,8 @@ class Outcome:
     identity: dict[str, Any] = field(default_factory=dict)
     started: str = field(default_factory=now)
     finished: str | None = None
+    # Where the log scan starts: this run's start, or the first run's when resumed.
+    log_window_start: str | None = None
     profile: dict[str, str | None] = field(default_factory=dict)
     # Which ingress fronts which (profile/topology.py), so the alert feed can attribute a
     # failure without the profile. None until the profile has loaded.
@@ -185,10 +187,11 @@ def unreachable(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def resumed(records: list[dict[str, Any]]) -> dict[str, Any] | None:
     """When a run resumed an earlier run: its source run id and how many passes were carried."""
-    carried = [record for record in records if record.get("carried_from")]
-    if not carried:
+    origins = [record["carried_from"] for record in records if record.get("carried_from")]
+    if not origins:
         return None
-    return {"from": carried[0]["carried_from"], "carried": len(carried)}
+    # A chain of resumes can carry from several runs. Run ids sort oldest first.
+    return {"from": ", ".join(sorted(set(origins))), "carried": len(origins)}
 
 
 def _known_fields(record: dict[str, Any]) -> dict[str, Any]:

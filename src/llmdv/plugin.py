@@ -1036,6 +1036,9 @@ def _connection_lost(
 UNREACHABLE_AFTER = 3  # consecutive failed cases that never connected
 UNREACHABLE_PROBES = 3
 UNREACHABLE_WAIT_S = 10.0
+# Phases that read the cluster or Prometheus, so an unreachable ingress does not stop them. One
+# that also sends traffic (metrics.header_label) is still skipped when it asks for a client.
+READS_BESIDE_INGRESS = {"config", "metrics", "logs"}
 # The request never reached a server, so nothing in the case can have caused the failure. A
 # read error or a dropped connection is left out: the request may be what crashed the server.
 NEVER_CONNECTED = ("ConnectError:", "ConnectTimeout:")
@@ -1104,7 +1107,7 @@ def _raise_unreachable_skip(node: pytest.Item, ingress_id: str, trigger: str) ->
 
 def _skip_if_unreachable(request: pytest.FixtureRequest) -> None:
     given_up: dict[str, str] = getattr(request.config, "_llmdv_unreachable", {})
-    if not given_up:
+    if not given_up or phase_of(request.node) in READS_BESIDE_INGRESS:
         return
     if "ingress" in request.fixturenames:
         target = request.getfixturevalue("ingress")
@@ -1118,7 +1121,7 @@ def _skip_if_unreachable(request: pytest.FixtureRequest) -> None:
 # ------------------------------------------------------------------ resume
 
 # Cases whose verdict depends on the rest of the run or live fleet state must always rerun.
-ALWAYS_RERUN_PHASES = {"logs", "metrics"}
+ALWAYS_RERUN_PHASES = {"contract", "discovery", "config", "metrics", "logs"}
 
 
 @pytest.hookimpl(specname="pytest_collection_modifyitems", trylast=True)
@@ -1164,13 +1167,14 @@ def pytest_llmdv_resume(config: pytest.Config, items: list[pytest.Item]) -> None
     new_id = getattr(config, "_llmdv_run_id", None)
     for item in done:
         row = passed[item.nodeid]
-        # New run_id so comparisons treat this as a new run; original stays in carried_from.
+        # New run_id so comparisons treat this as a new run. carried_from names the run that
+        # ran the case and holds its evidence, however many resumes came in between.
         writer.append(
             ResultRecord(
                 **{
                     **row,
                     "run_id": new_id or row["run_id"],
-                    "carried_from": row["run_id"],
+                    "carried_from": row.get("carried_from") or row["run_id"],
                     "evidence": None,
                 }
             )

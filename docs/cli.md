@@ -228,9 +228,14 @@ recorded stay failures. `outcome.json` lists each given-up ingress under `unreac
 run exits `6` (interrupted) so `--resume` can finish it.
 
 `llmdv verify ... --resume RUN_DIR` starts a new run that keeps `RUN_DIR`'s passing results and
-runs every other selected case. It refuses a run made with a different `llmdv` version, profile,
-endpoint address or model id. It cannot tell that a fleet was redeployed behind the same address, and a
-carried pass keeps its exchanges in `RUN_DIR`.
+runs every other selected case. `contract`, `discovery`, `config`, `metrics` and `logs` cases
+read the fleet as it is now, so they always run again. The log scan starts where the first run
+of the chain started; lines lost to log rotation or a replaced pod cannot be scanned. `config`,
+`metrics` and `logs` cases that send no traffic also run while an ingress is unreachable. A run
+that gave up on an ingress is never chosen as an automatic `compare` baseline. `--resume`
+refuses a run made with a different `llmdv` version, profile, endpoint address or model id. It
+cannot tell that a fleet was redeployed behind the same address, and a carried pass keeps its
+exchanges in the run that made it.
 
 ## Skip classes
 

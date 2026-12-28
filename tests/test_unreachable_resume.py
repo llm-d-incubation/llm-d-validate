@@ -6,9 +6,19 @@ import json
 import os
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
 
+from llmdv.cli.compare_cmd import compare_run
 from tests.fakes import SRC, FakeFleet, only_run, profile_yaml
+from tests.fleet_fakes import (
+    FLEET_CONFIG_YAML,
+    LOGS_INGRESS_YAML,
+    fake_kubectl,
+    fleet_state,
+    kubectl_calls,
+)
 
 # Resolve fleet.test to the fake, failing lookups number DIE_AFTER+1 up to BACK_AFTER (or for
 # ever), and probe without waiting.
@@ -37,6 +47,7 @@ def _verify(
     tmp_path: Path, fleet: FakeFleet, name: str, die_after: int,
     back_after: int = 0, extra: tuple[str, ...] = (), timeouts: str = "",
     model_env: str | None = None,
+    edit: Callable[[str], str] | None = None, kube: dict[str, str] | None = None,
 ):  # fmt: skip
     profile = tmp_path / "fake.yaml"
     port = fleet.base_url.rsplit(":", 1)[1]
@@ -45,7 +56,7 @@ def _verify(
         text = text.replace("    health_path: /health\n", f"    health_path: /health\n{timeouts}\n")
     if model_env is not None:
         text = text.replace("model:\n", "model:\n  public_id_env: RESUME_MODEL\n", 1)
-    profile.write_text(text)
+    profile.write_text(edit(text) if edit else text)
     args = [
         "verify", "--profile", str(profile), "--local-output", str(tmp_path / name),
         "--pod-logs", "off", "-m", "openai_chat", *extra,
@@ -62,6 +73,7 @@ def _verify(
             env[key] = os.environ[key]
     if model_env is not None:
         env["RESUME_MODEL"] = model_env
+    env.update(kube or {})
     return subprocess.run(  # noqa: S603 - fixed interpreter and args
         [sys.executable, "-c", CHILD, *args],
         capture_output=True,
@@ -360,8 +372,6 @@ def test_multi_ingress_continues_other_ingress_when_one_stops_answering(tmp_path
 
 def test_resume_finishes_after_hard_kill(tmp_path):
     """A run hard-killed mid-way keeps resume.key and results.jsonl, and --resume finishes it."""
-    import time
-
     with FakeFleet(delay_s=0.05) as fleet:
         port = fleet.base_url.rsplit(":", 1)[1]
         profile = tmp_path / "fake.yaml"
@@ -492,6 +502,7 @@ def test_job_compare_with_resume_reports_regression_under_new_run_id(tmp_path):
         partial = tmp_path / "partial"
         partial.mkdir()
         (partial / "resume.key").write_text((baseline_dir / "resume.key").read_text())
+        (partial / "outcome.json").write_text((baseline_dir / "outcome.json").read_text())
         baseline_rows = [
             json.loads(line)
             for line in (baseline_dir / "results.jsonl").read_text().splitlines()
@@ -532,3 +543,115 @@ def test_job_compare_with_resume_reports_regression_under_new_run_id(tmp_path):
         f"resumed from {baseline_id}: {len(carried_rows)} case(s) carried"
         in slack.received[-1]["text"]
     )
+
+
+# --------------------------------------------- resume: live state, log window, chains, compare
+
+KUBE_EXTRA = ("-m", "openai_chat or fleet or contract")
+
+
+def _fleet_checks(text: str) -> str:
+    """Add the config rules and forbidden log signatures of the kubectl double to a profile."""
+    cache_reuse = "  cache_reuse: {min_ratio: 0.5, single_replica: true, block_size: 64}\n"
+    text = text.replace("capabilities:\n", "capabilities:\n" + cache_reuse, 1)
+    text = text.replace(
+        "    health_path: /health\n", "    health_path: /health" + LOGS_INGRESS_YAML
+    )
+    return text + FLEET_CONFIG_YAML
+
+
+def _since(kube: dict[str, str]) -> set[str]:
+    return {
+        word for call in kubectl_calls(kube) for word in call if word.startswith("--since-time=")
+    }
+
+
+def _case(records: list[dict], case_id: str) -> list[dict]:
+    found = [r for r in records if r["case_id"] == case_id]
+    assert found, f"no {case_id} rows"
+    return found
+
+
+def test_resume_reruns_cases_that_read_live_cluster_state(tmp_path):
+    with FakeFleet() as fleet:
+        kube = fake_kubectl(tmp_path / "bin", fleet_state())
+        _verify(
+            tmp_path, fleet, "healthy", NEVER_DIES, extra=KUBE_EXTRA,
+            edit=_fleet_checks, kube=kube,
+        )  # fmt: skip
+        first = _records(tmp_path, "healthy")
+        assert {r["outcome"] for r in _case(first, "config.settings")} == {"pass"}
+
+        kube = fake_kubectl(tmp_path / "bin", fleet_state(("dev_mode",)))
+        resumed = _verify(
+            tmp_path, fleet, "resumed", NEVER_DIES,
+            extra=(*KUBE_EXTRA, "--resume", str(only_run(tmp_path / "healthy"))),
+            edit=_fleet_checks, kube=kube,
+        )  # fmt: skip
+
+    assert resumed.returncode == 1, resumed.stderr
+    second = _records(tmp_path, "resumed")
+    assert "fail" in {r["outcome"] for r in _case(second, "config.settings")}
+    live = [r for r in second if r["case_id"].split(".")[0] in ("config", "contract", "logs")]
+    assert live and not [r for r in live if r.get("carried_from")]
+
+
+def test_an_unreachable_ingress_does_not_skip_the_log_scan(tmp_path):
+    with FakeFleet() as fleet:
+        kube = fake_kubectl(tmp_path / "bin", fleet_state(("validation_stack",)))
+        broken = _verify(
+            tmp_path, fleet, "broken", HEALTHY_LOOKUPS, extra=KUBE_EXTRA,
+            edit=_fleet_checks, kube=kube,
+        )  # fmt: skip
+
+    assert broken.returncode == 6, broken.stderr
+    records = _records(tmp_path, "broken")
+    logs = {r["variant"]: r["outcome"] for r in _case(records, "logs.signatures")}
+    assert logs["app=engine/vllm"] == "fail", logs
+    assert not _given_up(_case(records, "config.settings"))
+
+
+def test_chained_resumes_keep_the_first_log_window_and_the_original_run_id(tmp_path):
+    with FakeFleet() as fleet:
+        names = ("first", "second", "third")
+        windows = []
+        for index, name in enumerate(names):
+            if index:
+                time.sleep(1.1)  # the window has one-second resolution
+            kube = fake_kubectl(tmp_path / "bin", fleet_state())
+            resume = ("--resume", str(only_run(tmp_path / names[index - 1]))) if index else ()
+            result = _verify(
+                tmp_path, fleet, name, NEVER_DIES, extra=(*KUBE_EXTRA, *resume),
+                edit=_fleet_checks, kube=kube,
+            )  # fmt: skip
+            assert (only_run(tmp_path / name) / "results.jsonl").is_file(), result.stderr
+            windows.append(_since(kube))
+
+    assert windows[0] and windows[1] == windows[0] and windows[2] == windows[0]
+    first_id = _outcome(tmp_path, "first")["run_id"]
+    third = _records(tmp_path, "third")
+    assert {r["carried_from"] for r in third if r.get("carried_from")} == {first_id}
+    assert _outcome(tmp_path, "third")["resumed"]["from"] == first_id
+
+
+def test_automatic_baseline_skips_a_run_that_gave_up_on_an_ingress(tmp_path):
+    store = (tmp_path / "store").as_uri()
+    publish = ("--remote-output", store)
+    with FakeFleet() as fleet:
+        healthy = _verify(tmp_path, fleet, "healthy", NEVER_DIES, extra=publish)
+        time.sleep(1.1)  # run ids sort by their one-second timestamp
+        outage = _verify(tmp_path, fleet, "outage", HEALTHY_LOOKUPS, extra=publish)
+        assert outage.returncode == 6, outage.stderr
+        time.sleep(1.1)
+        fleet.abort_finish_reason = True
+        resumed = _verify(
+            tmp_path, fleet, "resumed", NEVER_DIES,
+            extra=("--resume", str(only_run(tmp_path / "outage"))),
+        )  # fmt: skip
+        assert resumed.returncode == 1, (healthy.stderr, resumed.stderr)
+
+    code, text = compare_run(only_run(tmp_path / "resumed"), store, "fake")
+    data = json.loads((only_run(tmp_path / "resumed") / "comparison.json").read_text("utf-8"))
+    assert code == 1, text
+    assert _outcome(tmp_path, "healthy")["run_id"] in json.dumps(data), text
+    assert _outcome(tmp_path, "outage")["run_id"] not in json.dumps(data), text

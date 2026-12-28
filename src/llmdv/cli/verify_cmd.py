@@ -44,6 +44,7 @@ from ..evidence.outcome import (
     resumed,
     unreachable,
 )
+from ..evidence.outcome import read as read_outcome
 from ..evidence.stack import stack_from_run
 from ..kube import KubeContext
 from ..log import setup as log_setup
@@ -434,7 +435,13 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
 
     selected = args.ingress or list(profile.ingress_ids)
     banner.start(profile, args.profile, selected, args, run_dir, notes, kube=kube)
-    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started_at = _window_start(args.resume)
+    if started_at is None:
+        log.error("--resume: %s has no readable start time in outcome.json", args.resume)
+        return USAGE
+    # Written before any case runs, so a killed run can still be resumed from the same point.
+    run.outcome.log_window_start = started_at
+    run.outcome.write(run_dir)
 
     if not args.skip_preflight:
         report = preflight.run(
@@ -495,6 +502,23 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
     if code == TEST_FAILURES and environment_only(records):
         return PREFLIGHT
     return code
+
+
+def _window_start(resume: str | None) -> str | None:
+    """Where this run's log window starts, in the form `kubectl --since-time` takes.
+
+    A fresh run starts now. A resumed one keeps the first run's start, so a line logged during
+    any earlier run of the chain is still scanned. None when that start cannot be read.
+    """
+    value = now()
+    if resume:
+        earlier = read_outcome(Path(resume)) or {}
+        value = earlier.get("log_window_start") or earlier.get("started")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def show_preflight(
