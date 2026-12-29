@@ -85,7 +85,7 @@ client share a profile.
 
 | Guide | Workflows | Profiles | Notes |
 | --- | --- | --- | --- |
-| [optimized-baseline](optimized-baseline/) | 10 | 7, plus a simulator profile | see [optimized-baseline coverage](optimized-baseline/README.md#for-maintainers) |
+| [optimized-baseline](optimized-baseline/) | 10 | 7, plus two simulator profiles | see [optimized-baseline coverage](optimized-baseline/README.md#for-maintainers) |
 | [pd-disaggregation](pd-disaggregation/README.md) | 8 | 5 | requests pass the decode pod's routing sidecar |
 | [wide-ep](wide-ep/README.md) | 5 | 3 | the XPU workflow runs aggregated, without prefill/decode |
 | [precise-prefix-cache-routing](precise-prefix-cache-routing/README.md) | 6 | 4 | |
@@ -99,7 +99,7 @@ client share a profile.
 | [async-multitenant](async-multitenant/README.md) | 2 | 1 | the router only; `flavor` names evictable or holdback |
 | [keda-epp](keda-epp/README.md) | 3 | 3 | `flavor` names the scaling signal; the router runs flow control on the queue workflows only |
 
-Every profile tests at the router (`<release>-epp`, standalone mode), the only layer every workflow exposes the same way.
+Every profile tests at the router (`<release>-epp`, standalone mode), the only layer every workflow exposes the same way. The one exception is [optimized-baseline/sim-qwen3-32b-gateway](optimized-baseline/sim-qwen3-32b-gateway.yaml), which tests through an agentgateway-managed Gateway.
 
 **Not covered, in detail:**
 

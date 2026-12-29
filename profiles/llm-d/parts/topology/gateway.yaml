@@ -1,0 +1,52 @@
+# Part: the gateway topology. The client reaches a Kubernetes Gateway, whose HTTPRoute targets the
+# guide's InferencePool; the gateway consults the endpoint picker (EPP) for a backend. Not a
+# profile on its own; a combination file lists it after parts/base.yaml. Never extends anything.
+#
+# It declares under `gateway` what standalone.yaml declares under `router`; keep the two in step.
+# standalone.yaml gives the reasons for what is left undeclared. Nothing here is MEASURED: no run
+# through a gateway has been recorded yet.
+#
+#   export LLMDV_GATEWAY_URL='https://your-gateway.example' # replace with your Gateway's URL
+
+ingresses:
+  # FROM values: guides/recipes/gateway/base/gateway.yaml, one plain HTTP listener on port 80 of
+  # the Gateway `llm-d-inference-gateway`.
+  - id: gateway
+    kind: gateway
+    # INTENT: the URL comes from the environment so no hostname is committed.
+    base_url_env: LLMDV_GATEWAY_URL
+    # FROM values: the recipe under guides/recipes/gateway/ configures no authentication.
+    auth: {type: none}
+    health_path: /health
+    # FROM docs: docs/api-reference/epp-http-apis.md, the APIs the EPP routes.
+    surfaces: [chat_completions, completions, messages, responses]
+    # INTENT: as in standalone.yaml.
+    timeouts: {connect: 10, request: 900, stream_idle: 120}
+    error_status:
+      unknown_model: [404]
+      unknown_path: [404]
+      wrong_method: [405]
+      unsupported_option: [400]
+      invalid_api_version: [400]
+      missing_model: [400]
+    unstructured_errors: []
+    rate_limited: false
+    setup:
+      proxy: bypass
+    transport:
+      health_status: [200]
+      present_paths: [/v1/models]
+      idempotency: ignored
+      stream_budget: {first_event_s: 60, max_gap_s: 30, min_tokens_per_s: 5, next_request_s: 120}
+
+# FROM docs: docs/api-reference/epp-http-headers.md, as in standalone.yaml.
+headers:
+  x-llm-d-inference-objective: {gateway: consumed}
+  x-llm-d-inference-fairness-id: {gateway: consumed}
+  x-gateway-inference-objective: {gateway: consumed}
+  x-gateway-inference-fairness-id: {gateway: consumed}
+  x-llm-d-request-dropped-reason: {gateway: absent}
+  x-llm-d-slo-ttft-ms: {gateway: ignored}
+  x-llm-d-slo-tpot-ms: {gateway: ignored}
+  x-slo-ttft-ms: {gateway: ignored}
+  x-slo-tpot-ms: {gateway: ignored}
