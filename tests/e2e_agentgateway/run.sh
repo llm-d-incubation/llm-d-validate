@@ -12,7 +12,7 @@ GATEWAY_API_VERSION=v1.7.1
 GAIE_VERSION=v1.6.2
 # Newer than the v1.1.0 in llm-d's guide, which does not start with Gateway API 1.6+ CRDs.
 AGENTGATEWAY_VERSION=v1.8.1
-ROUTER_VERSION=v0.11.0
+ROUTER_VERSION=v1.1.0
 SIM_VERSION=v1.1.0
 
 NS=llmdv-agentgateway
@@ -81,7 +81,7 @@ spec:
       containers:
         - name: sim
           image: ghcr.io/llm-d/llm-d-inference-sim:$SIM_VERSION
-          args: [--port=8000, --model=Qwen/Qwen3-32B, --max-model-len=40960]
+          args: [--port=8000, --model=Qwen/Qwen3-32B, --max-model-len=40960, --mode=echo]
           ports: [{containerPort: 8000}]
           readinessProbe:
             httpGet: {path: /health, port: 8000}
@@ -99,6 +99,7 @@ helm upgrade --install optimized-baseline oci://ghcr.io/llm-d/charts/llm-d-route
   --set httpRoute.create=true \
   --set httpRoute.inferenceGatewayName=llm-d-inference-gateway \
   --set router.inferencePool.failureMode=FailClose \
+  --set httpRoute.requestTimeout=900s \
   --set router.epp.image.tag="$ROUTER_VERSION" \
   --set router.epp.resources.requests.cpu=200m \
   --set router.epp.resources.requests.memory=256Mi
@@ -124,5 +125,29 @@ export LLMDV_GATEWAY_URL=http://127.0.0.1:8080
 curl --noproxy 127.0.0.1 -fsS --retry 60 --retry-delay 2 --retry-all-errors \
   -o /dev/null "$LLMDV_GATEWAY_URL/v1/models"
 
+before_outcomes=$(find "$OUT" -mindepth 2 -maxdepth 2 -name outcome.json | sort)
+
 llmdv verify --profile "$PROFILE" --ingress gateway --test-set smoke \
   --local-output "$OUT" --evidence all --analyze
+
+# llmdv verify exits 0 even when cases skip; fail if nothing passed or any smoke case skipped.
+python3 - "$OUT" "$before_outcomes" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+out = Path(sys.argv[1])
+before = {Path(line) for line in sys.argv[2].splitlines() if line}
+created = sorted(set(out.glob("*/outcome.json")) - before)
+if len(created) != 1:
+    print(f"expected 1 new outcome.json under {out}, found {len(created)}: {created}", file=sys.stderr)
+    sys.exit(1)
+path = created[0]
+counts = json.loads(path.read_text()).get("verification", {}).get("counts", {})
+passed = counts.get("pass", 0)
+skipped = counts.get("skip", 0)
+print(f"{path}: {counts}")
+if passed == 0 or skipped > 0:
+    print(f"smoke check failed: pass={passed}, skip={skipped}", file=sys.stderr)
+    sys.exit(1)
+PY

@@ -2,7 +2,8 @@
 # guide's InferencePool; the gateway consults the endpoint picker (EPP) for a backend. Not a
 # profile on its own; a combination file lists it after parts/base.yaml. Never extends anything.
 #
-# It declares under `gateway` what standalone.yaml declares under `router`; keep the two in step.
+# It declares under `gateway` what standalone.yaml declares under `router`; keep the two in step,
+# except where the Gateway chart differs (timeouts.request is 300s, the chart default).
 # standalone.yaml gives the reasons for what is left undeclared. Nothing here is MEASURED: no run
 # through a gateway has been recorded yet.
 #
@@ -20,8 +21,8 @@ ingresses:
     health_path: /health
     # FROM docs: docs/api-reference/epp-http-apis.md, the APIs the EPP routes.
     surfaces: [chat_completions, completions, messages, responses]
-    # INTENT: as in standalone.yaml.
-    timeouts: {connect: 10, request: 900, stream_idle: 120}
+    # FROM values: the llm-d-router-gateway chart (v0.11.0) defaults httpRoute.requestTimeout to 300s.
+    timeouts: {connect: 10, request: 300, stream_idle: 120}
     error_status:
       unknown_model: [404]
       unknown_path: [404]

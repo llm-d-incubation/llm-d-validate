@@ -51,7 +51,8 @@ jobs:
           for run in runs/*/; do
             if [ -f "$run/results.jsonl" ]; then
               python3 .github/scripts/live_summary.py "$run" --gateway agentgateway \
-                --profile optimized-baseline-sim-qwen3-32b-gateway >> "$GITHUB_STEP_SUMMARY"
+                --profile optimized-baseline-sim-qwen3-32b-gateway \
+                --event "${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
             fi
           done
 
