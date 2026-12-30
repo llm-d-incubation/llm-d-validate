@@ -2,17 +2,22 @@
 
 import pytest
 
-from ...assertions import assert_answer_only, assert_client_error, assert_error_envelope
+from ...assertions import assert_answer_only
 from ...assertions.messages import assert_messages_stream, assert_stream_stop_reason
 from ...assertions.thinking import assert_thinking_blocks
 from ...evidence import journal
 from ...profile.schema import MESSAGES_EFFORTS, MESSAGES_THINKING_MODES
 from ...surfaces.base import REASONING_ANSWER
-from ..conftest import check_basic_completion, check_completion, check_sse_response
+from ..conftest import (
+    INVALID_EFFORT,
+    check_basic_completion,
+    check_completion,
+    check_invalid_effort,
+    check_sse_response,
+)
 
 pytestmark = pytest.mark.surface("messages")
 
-INVALID_EFFORT = "llmdv-not-an-effort"
 assert INVALID_EFFORT not in MESSAGES_EFFORTS
 
 # Each mode at the API's minimum manual budget, plus a larger budget and cap agent clients send.
@@ -101,32 +106,22 @@ def test_messages_effort_streaming(client, surface, model, ingress, effort):
 
 @pytest.mark.case_id("anthropic_messages.invalid_effort")
 def test_invalid_effort_is_rejected(client, surface, model, ingress):
+    _invalid_effort(client, surface, model, ingress, stream=False)
+
+
+@pytest.mark.case_id("anthropic_messages.invalid_effort_streaming")
+def test_streamed_invalid_effort_is_rejected(client, surface, model, ingress):
+    """A gateway can send a stream down another path than a JSON request; validate there too."""
+    _invalid_effort(client, surface, model, ingress, stream=True)
+
+
+def _invalid_effort(client, surface, model, ingress, stream: bool) -> None:
     if not ingress.capabilities.messages_efforts:
         pytest.skip(f"[undeclared] ingress {ingress.id!r} declares no Messages effort values")
     journal.record("sent_messages_effort", INVALID_EFFORT)
     body = surface.minimal_body(
         model.public_id, max_tokens=8, output_config={"effort": INVALID_EFFORT}
     )
-    exchange = client.post(surface.path, json_body=body)
-
-    generated = surface.looks_like_success(exchange.response_body)
-    journal.record("invalid_effort_generation", generated, "no generation", ok=not generated)
-    assert not generated, (
-        "the layer discarded or rewrote output_config.effort instead of validating its "
-        "out-of-vocabulary value"
-    )
-
-    rejected = exchange.status is not None and 400 <= exchange.status < 500
-    journal.record(
-        "invalid_effort_rejection_status",
-        exchange.status,
-        "a 4xx rejection status",
-        ok=rejected,
-    )
-    assert rejected, (
-        f"the invalid effort must receive a 4xx validation rejection, got status "
-        f"{exchange.status}; redirects, successful responses, and server failures do not "
-        "prove the value was validated"
-    )
-    assert_client_error(exchange, ingress, "invalid_field_value")
-    assert_error_envelope(exchange, surface, ingress, "invalid_field_value")
+    if stream:
+        body["stream"] = True
+    check_invalid_effort(client, surface, ingress, body)

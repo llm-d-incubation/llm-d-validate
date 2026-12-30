@@ -295,7 +295,7 @@ Optional features within the declared surfaces. Whether a route is served at all
 | `chat_fields` | mapping | `{}` | Chat field probe to `accepted`, `ignored` or `rejected`. Names are `CHAT_FIELDS` in `schema.py`. |
 | `chat_options` | list | `[]` | Chat `n` and/or `logprobs`. |
 | `chat_quiet_efforts` | list | `[]` | Chat efforts that disable reasoning; disjoint from `chat_reasoning_efforts`. [Details](#capability-chat_quiet_efforts). |
-| `chat_reasoning_efforts` | list | `[]` | Chat `reasoning_effort` values the fleet supports. |
+| `chat_reasoning_efforts` | list | `[]` | Chat `reasoning_effort` values the fleet supports. Declaring any, or any `chat_quiet_efforts`, also checks an invalid effort is refused. |
 | `chat_repeats` | list | `[]` | Which repeatability and stream-parity probes to run. [Details](#capability-chat_repeats). |
 | `client_model_names` | list of string | `[]` | Model names clients send by default. Names in `public_id` or `aliases` must be served; every other must be refused as `unknown_model` with no generation. |
 | `client_reuse` | bool | `false` | The pinned client's three-turn cache case. Needs a pinned binary and `cache_reuse` on `messages`. |
@@ -311,7 +311,7 @@ Optional features within the declared surfaces. Whether a route is served at all
 | `json_object` | surface list | `false` | JSON-object mode on Chat and Responses. |
 | `image_url_fixture` | `https://` URL | none | A reachable image URL used to check Messages URL-image support. [Details](#capability-image_url_fixture). |
 | `messages_checks` | list | `[]` | Opt-in Messages cases. See [Opt-in checks](#opt-in-checks). |
-| `messages_efforts` | list | `[]` | Messages output efforts the fleet supports. Declaring any also checks an invalid effort is refused. |
+| `messages_efforts` | list | `[]` | Messages output efforts the fleet supports. Declaring any also checks an invalid effort is refused, on a JSON and a streamed request. |
 | `messages_features` | mapping | `{}` | Messages request feature to `accepted` or `rejected`. Undeclared features are not sent. |
 | `messages_thinking` | list | `[]` | Thinking modes the fleet supports. |
 | `model_info` | mapping or `null` | `{}` | Expected fields from the gateway’s `/v1/model/info` response. [Details](#capability-model_info). |
@@ -325,7 +325,7 @@ Optional features within the declared surfaces. Whether a route is served at all
 | `responses_features` | mapping | `{}` | Responses feature to `accepted`, `ignored` or `rejected`. Undeclared features may be refused or ignored, never a 5xx. |
 | `responses_input_tokens` | bool or `null` | `null` | `true`: `POST /v1/responses/input_tokens` counts. `false`: refused with a 4xx and an envelope. `null` accepts either, never a 5xx. |
 | `responses_options` | list | `[]` | Responses `metadata` and/or `logprobs`. |
-| `responses_reasoning_efforts` | list | `[]` | Responses `reasoning.effort` values the fleet supports. |
+| `responses_reasoning_efforts` | list | `[]` | Responses `reasoning.effort` values the fleet supports. Declaring any also checks an invalid effort is refused. |
 | `samples` | mapping | `{}` | Case id to the sample count and bounds of its statistical check. See [samples](#samples). |
 | `scenario_checks` | list | `[]` | Opt-in session and scenario cases. See [Opt-in checks](#opt-in-checks). |
 | `stateful_responses` | bool | `false` | Stored response retrieval and cancellation. Only ids the case created are used. |

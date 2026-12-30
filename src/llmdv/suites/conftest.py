@@ -17,6 +17,8 @@ import pytest
 
 from ..assertions import (
     assert_answer_only,
+    assert_client_error,
+    assert_error_envelope,
     assert_has_answer,
     assert_has_output,
     assert_healthy_finish,
@@ -125,6 +127,48 @@ def check_json_response(exchange: Exchange, ingress: Ingress) -> dict[str, Any]:
     assert is_object, "expected a JSON response object"
 
     return exchange.response_body
+
+
+INVALID_EFFORT = "llmdv-not-an-effort"
+
+
+def check_invalid_effort(client, surface: Surface, ingress: Ingress, body: dict[str, Any]) -> None:
+    """Check that a layer validates an out-of-vocabulary effort rather than dropping it.
+
+    `body` carries INVALID_EFFORT in the surface's own effort field. A layer that strips the
+    field before the engine sees it answers with a generation, which is how a gateway silently
+    loses every effort a client asks for. A streamed request counts as a generation when it
+    opens an event stream: the rejection must come before the first frame.
+    """
+    exchange = client.post(surface.path, json_body=body)
+
+    streamed = (
+        bool(body.get("stream"))
+        and exchange.status is not None
+        and 200 <= exchange.status < 300
+        and bool(exchange.response_text)
+    )
+    generated = surface.looks_like_success(exchange.response_body) or streamed
+    journal.record("invalid_effort_generation", generated, "no generation", ok=not generated)
+    assert not generated, (
+        "the layer discarded or rewrote the effort instead of validating its "
+        "out-of-vocabulary value"
+    )
+
+    rejected = exchange.status is not None and 400 <= exchange.status < 500
+    journal.record(
+        "invalid_effort_rejection_status",
+        exchange.status,
+        "a 4xx rejection status",
+        ok=rejected,
+    )
+    assert rejected, (
+        f"the invalid effort must receive a 4xx validation rejection, got status "
+        f"{exchange.status}; redirects, successful responses, and server failures do not "
+        "prove the value was validated"
+    )
+    assert_client_error(exchange, ingress, "invalid_field_value")
+    assert_error_envelope(exchange, surface, ingress, "invalid_field_value")
 
 
 def check_stream_opened(exchange: Exchange, ingress: Ingress) -> None:
