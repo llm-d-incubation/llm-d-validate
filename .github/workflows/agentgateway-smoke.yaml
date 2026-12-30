@@ -1,0 +1,65 @@
+# Deploys llm-d's agentgateway recipe on a kind cluster, with the llm-d router as the pool's
+# endpoint picker and llm-d-inference-sim as the backend, then runs llmdv's smoke set through the
+# Gateway listener (tests/e2e_agentgateway/run.sh). No GPU. Functional smoke coverage only.
+name: agentgateway-smoke
+
+on:
+  pull_request:
+    paths:
+      - profiles/llm-d/**
+      - tests/e2e_agentgateway/**
+      - src/llmdv/**
+      - pyproject.toml
+      - .github/workflows/agentgateway-smoke.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentgateway-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck
+        run: shellcheck tests/e2e_agentgateway/*.sh
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install llmdv
+        run: |
+          uv venv "$RUNNER_TEMP/venv"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install .
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: agentgateway-smoke
+
+      - name: Deploy and verify through the Gateway
+        run: bash tests/e2e_agentgateway/run.sh
+
+      - name: Summarize the run
+        if: always()
+        run: |
+          for run in runs/*/; do
+            if [ -f "$run/results.jsonl" ]; then
+              python3 .github/scripts/live_summary.py "$run" --gateway agentgateway \
+                --profile optimized-baseline-sim-qwen3-32b-gateway \
+                --event "${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload the results and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llmdv-agentgateway-smoke
+          path: runs/
+          if-no-files-found: warn

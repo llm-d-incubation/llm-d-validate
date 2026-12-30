@@ -128,6 +128,7 @@ Every test is offline: cases run against fakes on local sockets.
 | Workflow (`.github/workflows/`) | What it does |
 | --- | --- |
 | `offline-tests.yaml` | on every PR and push to `main`: lint (`ruff check`, `ruff format --check`, with the pinned ruff), then the offline suite in parallel on Python 3.10 through 3.15. No secrets, cluster or gateway; live verification never runs here |
+| `agentgateway-smoke.yaml` | on PRs that touch `src/`, `profiles/llm-d/` or its own files, and by hand: deploys agentgateway, the llm-d router and the simulator into a kind cluster, then runs the smoke set through the Gateway. No secrets or accelerators |
 | `image.yaml` | builds and smoke-tests the runner image (amd64, arm64), then publishes it to `ghcr.io/llm-d-incubation/llm-d-validate`: `:main` and `:sha-<sha>` on every push to `main`, `:vX.Y.Z` and `:latest` on an authorized release tag, signed with cosign; PRs build and smoke-test without pushing |
 | `release.yaml` | on a `vX.Y.Z` tag pushed by an admin: builds the package, checks its metadata, smoke-tests the wheel, publishes `llm-d-validate` to PyPI with trusted publishing, and creates the GitHub release with the files. PRs that touch packaging build and smoke-test without publishing |
 | `ci-signed-commits.yaml` | checks every commit in a PR carries a DCO sign-off |

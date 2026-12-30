@@ -222,13 +222,14 @@ path" or any other term for it.
 
 #### How profiles/llm-d is built
 
-**A sum, not a product.** The guide profiles share router declarations, engine parts, model configurations, and a topology: the standalone router (`parts/topology/standalone.yaml`). A gateway topology is added when a workflow runs gateway mode. One file per combination would repeat every fact in dozens of files, so each fact lives in one part and a combination lists the parts:
+**A sum, not a product.** The guide profiles share router declarations, engine parts, model configurations, and a topology: the standalone router (`parts/topology/standalone.yaml`). The gateway topology (`parts/topology/gateway.yaml`) serves the one gateway-mode profile, which this repository's CI runs because no llm-d workflow runs gateway mode. One file per combination would repeat every fact in dozens of files, so each fact lives in one part and a combination lists the parts:
 
 ```
 profiles/llm-d/
   parts/                               shared by every guide; never run on their own
     base.yaml                          what every guide's stack shares: API intent, engine-independent
     topology/standalone.yaml           the EPP's own listener: the ingress, error statuses, header dispositions
+    topology/gateway.yaml              the same facts for a Gateway listener in front of an InferencePool
     engines/<engine>.yaml              an engine's own request extensions (vllm, sglang, atom)
     models/<model-config>.yaml         model id, context window, reasoning and tool-call shape, vision
     sentinels/unmeasured*.yaml         placeholder change sentinels until a run measures them

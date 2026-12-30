@@ -1,0 +1,34 @@
+# The optimized-baseline guide in gateway mode, with llm-d-inference-sim in place of every model
+# server: an agentgateway-managed Gateway, an HTTPRoute to the guide's InferencePool, and llm-d's
+# router as the pool's endpoint picker. GPU-free. Not a shipped overlay.
+#
+# FUNCTIONAL SMOKE COVERAGE ONLY. CI (.github/workflows/agentgateway-smoke.yaml) runs the built-in
+# `smoke` set through the Gateway. It says nothing about an engine, routing quality or performance.
+#
+# Reproduce it on a throwaway kind cluster, from the repository root with llmdv installed:
+#   kind create cluster --name agentgateway-smoke
+#   bash tests/e2e_agentgateway/run.sh
+
+extends:
+  - ../parts/base.yaml
+  - ../parts/topology/gateway.yaml
+  - ../parts/models/qwen3-32b-sim.yaml
+  - ../parts/sentinels/unmeasured.yaml
+  - parts/common.yaml
+
+name: optimized-baseline-sim-qwen3-32b-gateway
+
+ingresses:
+  # The simulator also serves vLLM's four render routes, as in sim-qwen3-32b-standalone.yaml.
+  - id: gateway
+    surfaces: [chat_completions, completions, messages, responses, chat_render, completions_render, messages_render, responses_render]
+
+capabilities:
+  # INTENT: 64 zeros under each declared render surface, the placeholder validate accepts.
+  render_pins:
+    chat_render:
+      conversation: &unmeasured "0000000000000000000000000000000000000000000000000000000000000000"
+      tools: *unmeasured
+    completions_render: {conversation: *unmeasured}
+    messages_render: {conversation: *unmeasured, tools: *unmeasured}
+    responses_render: {conversation: *unmeasured, tools: *unmeasured}

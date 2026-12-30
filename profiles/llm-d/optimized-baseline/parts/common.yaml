@@ -76,9 +76,11 @@
 #   18     x-llm-d-request-dropped-reason absent on success -> topology parts; its values need load
 #   19, 24 FailOpen and graceful drain -> a separate fault-injection or rollout experiment
 #   20     standalone endpoint `<GUIDE_NAME>-epp` on port 80 -> topology/standalone.yaml
-#   21     gateway mode through `llm-d-inference-gateway` on port 80 -> NOT COVERED: no upstream workflow
-#          runs gateway mode, and llmdv has no gateway role yet (#24). A wrong provider (503s on
-#          GKE with provider none) is an upstream deployment concern
+#   21     gateway mode through `llm-d-inference-gateway` on port 80 -> functional smoke coverage
+#          only, for agentgateway over simulator replicas: ../sim-qwen3-32b-gateway.yaml
+#          (topology/gateway.yaml), run by .github/workflows/agentgateway-smoke.yaml. No upstream
+#          workflow runs gateway mode; other gateways and real engines behind one are not covered.
+#          A wrong provider (503s on GKE with provider none) is an upstream deployment concern
 #   28     the standalone sidecar proxy can be agentgateway instead of Envoy (README, "Deploy the
 #          llm-d Router") -> NOT COVERED: every upstream workflow uses the Envoy sidecar, and the router
 #          facts in topology/standalone.yaml were measured with Envoy

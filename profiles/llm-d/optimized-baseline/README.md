@@ -38,12 +38,13 @@ Pick the profile for the overlay you deployed (under `guides/optimized-baseline/
 | [Qwen3-32B on SGLang, reasoning inline, no tool parser](sglang-qwen3-32b-inline-standalone.yaml) | `amd/sglang/amd-ci` |
 | [Qwen3-32B on Atom, reasoning inline, no tool parser, window not yet known](atom-qwen3-32b-ctxunknown-inline-standalone.yaml) | `amd/atom/amd-ci` |
 | [the llm-d inference simulator answering as Qwen3-32B](sim-qwen3-32b-standalone.yaml) | none: simulator replicas in place of the model server |
+| [the same simulator, through an agentgateway-managed Gateway](sim-qwen3-32b-gateway.yaml) | none: simulator replicas behind the guide's gateway mode |
 
-`sim-qwen3-32b-standalone` is for a cluster without accelerators, such as kind: it runs the guide's router in front of llm-d-inference-sim, so it tests the router, not an engine.
+`sim-qwen3-32b-standalone` is for a cluster without accelerators, such as kind: it runs the guide's router in front of llm-d-inference-sim, so it tests the router, not an engine. `sim-qwen3-32b-gateway` puts the same backend behind an agentgateway-managed Gateway whose InferencePool consults the router; it is functional smoke coverage of that path.
 
 ## Run it
 
-The profiles test the guide's router (the EPP). Give `llmdv` its URL:
+All profiles but `sim-qwen3-32b-gateway` test the guide's router (the EPP). Give `llmdv` its URL:
 
 ```sh
 export LLMDV_ROUTER_URL='https://your-router.example' # replace with your router's URL
@@ -51,6 +52,15 @@ llmdv verify --profile 'profiles/llm-d/optimized-baseline/<profile>.yaml'
 ```
 
 To test a gateway or the engine as well, [add it as another ingress](../../README.md#include-a-gateway-or-engine). `--identity` flags are optional for verification. Set them when comparing deployments that share a profile, so their recorded configuration dimensions remain distinct; for example `--identity accelerator=gpu --identity provider=gke`, read off your overlay path (`provider=base` if you applied the accelerator folder's own kustomization).
+
+The gateway profile has its own script, which deploys llm-d's agentgateway recipe, the router as the pool's endpoint picker and the simulator into a kind cluster, then runs the smoke set through the Gateway listener. [CI](../../../.github/workflows/agentgateway-smoke.yaml) runs the same script. It needs kind, kubectl 1.31+, helm, curl and `llmdv`:
+
+```sh
+kind create cluster --name agentgateway-smoke
+bash tests/e2e_agentgateway/run.sh
+```
+
+Against a Gateway you already deployed, set `LLMDV_GATEWAY_URL` and run `llmdv verify --profile profiles/llm-d/optimized-baseline/sim-qwen3-32b-gateway.yaml --ingress gateway --test-set smoke`. The profile declares the simulator's model and behaviour, so it does not fit a real engine.
 
 
 ## What `llmdv verify` selects
@@ -206,6 +216,24 @@ Planned skips by class:
 </details>
 
 <details>
+<summary>sim-qwen3-32b-gateway.yaml</summary>
+
+[Open the profile](sim-qwen3-32b-gateway.yaml).
+
+| Scope | Selected | Planned run | Planned skip |
+| --- | ---: | ---: | ---: |
+| Default | 106 | 92 | 14 |
+| Smoke | 9 | 9 | 0 |
+| Full library | 1100 | 652 | 448 |
+
+Planned skips by class:
+
+- **Default:** 14 `undeclared`.
+- **Full library:** 448 `undeclared`.
+
+</details>
+
+<details>
 <summary>sim-qwen3-32b-standalone.yaml</summary>
 
 [Open the profile](sim-qwen3-32b-standalone.yaml).
@@ -283,8 +311,8 @@ Preview cases and reasons with `llmdv plan --profile <profile>`.
 
 These configurations have no profile: the community
 overlays (TPU v6e and v7, TPU v7 dynamic slicing, Rebellions NPU, CPU, Iluvatar, MetaX, Biren,
-Enflame, Moore Threads, TensorRT-LLM, and SGLang on Intel XPU), gateway mode, and agentgateway
-as the standalone sidecar proxy.
+Enflame, Moore Threads, TensorRT-LLM, and SGLang on Intel XPU), gateway mode with a real engine or
+with a gateway other than agentgateway, and agentgateway as the standalone sidecar proxy.
 
 For library-wide limitations, see the [shared guide gaps](../README.md#not-covered).
 
@@ -295,7 +323,7 @@ For library-wide limitations, see the [shared guide gaps](../README.md#not-cover
 
 Workflows share a profile when their model, context window, parsers and engine match. Provider-only node, cache and NCCL settings do not require another profile. These workflows use no `flavor` dimension.
 
-Every workflow runs standalone: the client calls the `<GUIDE_NAME>-epp` Service on port 80 (the workflows' `gateway_host`). Workflows that share a profile are told apart by `--identity`; the provider value is the overlay's `INFRA_PROVIDER` folder, and `base` for a workflow that sets none, which applies the `base` overlay.
+Every llm-d workflow runs standalone: the client calls the `<GUIDE_NAME>-epp` Service on port 80 (the workflows' `gateway_host`). Workflows that share a profile are told apart by `--identity`; the provider value is the overlay's `INFRA_PROVIDER` folder, and `base` for a workflow that sets none, which applies the `base` overlay.
 
 | upstream workflow (`nightly-e2e-optimized-baseline-<workflow-suffix>`) | Overlay it deploys (`ACCELERATOR_TYPE/MODEL_SERVER/INFRA_PROVIDER`) | Profile | Identity flags |
 | --- | --- | --- | --- |
@@ -311,6 +339,8 @@ Every workflow runs standalone: the client calls the `<GUIDE_NAME>-epp` Service 
 | `amd-acc-rocm-atom-x` | `amd/atom/amd-ci` | `atom-qwen3-32b-ctxunknown-inline-standalone` | `--identity accelerator=amd --identity provider=amd-ci` |
 
 `sim-qwen3-32b-standalone` is not a workflow: it runs the guide's router in front of llm-d-inference-sim, for local or automated testing without accelerators.
+
+Neither is `sim-qwen3-32b-gateway`: no llm-d workflow runs gateway mode. This repository's `agentgateway-smoke.yaml` runs it, as functional smoke coverage.
 
 For manual guide validation, run the profile's `test_sets.default` from `parts/common.yaml`.
 [Broader validation assignments](../README.md#for-maintainers) recommend which configurations
