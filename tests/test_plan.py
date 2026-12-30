@@ -30,6 +30,7 @@ BY_COUNT = [
     "profiles/examples/example-three-ingress.yaml",
     "profiles/examples/example-two-ingress-staging.yaml",
     "profiles/examples/example-engine-only.yaml",
+    "profiles/examples/example-session-forwarding.yaml",
 ]
 
 

@@ -2,6 +2,10 @@
 
 Only explicitly allowlisted non-credential headers are returned. llmdv never deploys this
 server or redirects a fleet's routes; operators configure an isolated route themselves.
+
+The probe id comes from the x-llmdv-probe-id header or, for a gateway that forwards no
+client headers (LiteLLM with forward_client_headers_to_llm_api off), from a
+"llmdv-probe-id:<32 hex>" line in the last user message, which every gateway forwards.
 """
 
 from __future__ import annotations
@@ -13,6 +17,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from ..http.redact import SECRET_HEADERS
+
+PROBE_ID_IN_PROMPT = re.compile(r"llmdv-probe-id:([a-f0-9]{32})")
+
+
+def probe_id_from_prompt(body: dict[str, Any]) -> str:
+    """The probe id written into the last user message, or "" when there is none."""
+    messages = body.get("messages")
+    if not isinstance(messages, list):
+        return ""
+    for message in reversed(messages):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, list):
+            content = " ".join(part.get("text", "") for part in content if isinstance(part, dict))
+        found = PROBE_ID_IN_PROMPT.search(content) if isinstance(content, str) else None
+        return found.group(1) if found else ""
+    return ""
 
 
 def make_server(
@@ -69,7 +91,7 @@ def make_server(
             if self.path != "/v1/chat/completions":
                 self.send(404, {"error": {"type": "not_found", "message": "unknown route"}})
                 return
-            probe_id = self.headers.get("x-llmdv-probe-id", "")
+            probe_id = self.headers.get("x-llmdv-probe-id", "") or probe_id_from_prompt(body)
             if re.fullmatch(r"[a-f0-9]{32}", probe_id) is None:
                 self.send(
                     400, {"error": {"type": "invalid_request_error", "message": "invalid probe ID"}}

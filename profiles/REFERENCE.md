@@ -523,7 +523,7 @@ headers:
 | `promised` | A response header this layer guarantees, non-empty on success | response headers |
 | `absent` | A response header this layer does not emit | response headers |
 
-Only status and response headers are visible to a client. Backend dispositions need the header instrument: on an isolated route, declare `capabilities.header_probe: true`, `surfaces: [chat_completions]` and `model.public_id: llmdv-header-probe`, and run `python -m llmdv.instruments.header_echo --allow-header <name>`, which binds to localhost and never allowlists credential headers. Without it they skip as `requires_instrumentation`. `consumed` needs an approved load experiment and skips as `requires_load`.
+Only status and response headers are visible to a client. Backend dispositions need the header instrument: on an isolated route, declare `capabilities.header_probe: true`, `surfaces: [chat_completions]` and `model.public_id: llmdv-header-probe`, and run `python -m llmdv.instruments.header_echo --allow-header <name>`, which binds to localhost and never allowlists credential headers. The probe id travels as the `x-llmdv-probe-id` header and as a `llmdv-probe-id:<id>` line in the prompt, so the check also works through a gateway that forwards no client headers, such as LiteLLM with `forward_client_headers_to_llm_api` off. Without it they skip as `requires_instrumentation`. `consumed` needs an approved load experiment and skips as `requires_load`.
 
 ## clients
 

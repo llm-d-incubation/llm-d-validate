@@ -203,7 +203,13 @@ def test_header_backend_disposition(client_factory, profile, declared_header):
     probe_id, probe_value = uuid.uuid4().hex, f"llmdv-probe-{header}"
     exchange = client.post(
         surface.path,
-        json_body=surface.minimal_body(target.model.public_id, max_tokens=8),
+        # The probe id also rides in the prompt: a gateway that forwards no client
+        # headers would drop x-llmdv-probe-id, and the instrument reads either.
+        json_body=surface.minimal_body(
+            target.model.public_id,
+            max_tokens=8,
+            prompt=f"Reply with ok.\nllmdv-probe-id:{probe_id}",
+        ),
         headers={header: probe_value, "x-llmdv-probe-id": probe_id},
     )
     assert_backend_header(
