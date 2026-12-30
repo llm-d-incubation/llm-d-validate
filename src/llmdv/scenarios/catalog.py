@@ -53,17 +53,43 @@ def load_all(root: Path = ROOT) -> tuple[dict, dict, list[dict]]:
 
 
 def shape_params(loads: dict, name: str) -> dict:
-    shape = loads[name]
-    base = shape_params(loads, shape["extends"]) if "extends" in shape else {}
-    return base | (shape.get("params") or {})
+    """A shape's parameters over those of the shapes it extends.
+
+    Raises ValueError when the chain names a shape not in loads.yaml, comes back to a shape
+    already in it, or meets a shape, an extends or a params of the wrong type.
+    """
+    chain: list[str] = []
+    while name is not None:
+        if name in chain:
+            raise ValueError(f"extends cycle {' -> '.join([*chain, name])}")
+        if name not in loads:
+            raise ValueError(f"extends unknown shape {name}")
+        shape = loads[name]
+        if not isinstance(shape, dict):
+            raise ValueError(f"shape {name} must be a mapping, not {type(shape).__name__}")
+        chain.append(name)
+        name = shape.get("extends")
+        if name is not None and not isinstance(name, str):
+            raise ValueError(f"extends must name one shape, not {type(name).__name__} {name!r}")
+    params: dict = {}
+    for link in reversed(chain):
+        own = loads[link].get("params")
+        if own is None:
+            continue
+        if not isinstance(own, dict):
+            raise ValueError(f"shape {link} params must be a mapping, not {type(own).__name__}")
+        params |= own
+    return params
 
 
 def check(suite: dict, loads: dict, families: list[dict]) -> tuple[list[str], dict[str, dict]]:
     """Every problem in the catalog, each with its file and card, and the cards by id."""
     errors = []
-    for name, shape in loads.items():
-        if shape.get("extends") and shape["extends"] not in loads:
-            errors.append(f"loads.yaml {name}: extends unknown shape {shape['extends']}")
+    for name in loads:
+        try:
+            shape_params(loads, name)
+        except ValueError as error:
+            errors.append(f"loads.yaml {name}: {error}")
     all_ids = {c.get("id") for f in families for c in f.get("cards", [])}
     for sname, sel in suite["suites"].items():
         for i in sel.get("ids", []):
@@ -133,9 +159,17 @@ def check(suite: dict, loads: dict, families: list[dict]) -> tuple[list[str], di
 def _check_load(at: str, load, loads: dict) -> list[str]:
     if load is None:
         return []
-    if not isinstance(load, dict) or load.get("shape") not in loads:
+    if (
+        not isinstance(load, dict)
+        or not isinstance(load.get("shape"), str)
+        or load["shape"] not in loads
+    ):
         return [f"{at}: load must be null or name a shape in loads.yaml"]
-    params, errors = shape_params(loads, load["shape"]), []
+    try:
+        params = shape_params(loads, load["shape"])
+    except ValueError:
+        return []  # the shape's own error, from loads.yaml, says what is wrong
+    errors = []
     for key, value in load.items():
         if key == "shape":
             continue
