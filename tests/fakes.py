@@ -3111,8 +3111,13 @@ class FakeS3(_Server):
         bearer_tokens: tuple[str, ...] = (),
         deny_message: str = "denied",
         deny_get: tuple[str, ...] = (),
+        hang_keys: tuple[str, ...] = (),
+        hang_s: float = 0.0,
     ) -> None:
         self.deny_after = deny_after
+        # Hold a PUT of a key ending with one of these for hang_s seconds: a stuck upload.
+        self.hang_keys = hang_keys
+        self.hang_s = hang_s
         # Refuse any key ending with one of these, and accept the rest.
         self.deny_keys = deny_keys
         # Refuse only the first upload of a key ending with one of these.
@@ -3171,6 +3176,9 @@ class FakeS3(_Server):
                 length = int(self.headers.get("Content-Length") or 0)
                 data = self.rfile.read(length) if length else b""
                 store.headers.append(dict(self.headers))
+                put_key = self.path.split("?", 1)[0].lstrip("/")
+                if any(put_key.endswith(suffix) for suffix in store.hang_keys):
+                    time.sleep(store.hang_s)
                 if bearer_tokens and self.headers.get("Authorization") not in {
                     f"Bearer {token}" for token in bearer_tokens
                 }:

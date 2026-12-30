@@ -12,6 +12,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from ..compare.archive import publish_one
@@ -25,6 +26,9 @@ from .exit_codes import NOT_DELIVERED, OK, PREFLIGHT, TEST_FAILURES, USAGE
 from .notify_cmd import WEBHOOK_ENV, notify_run
 from .publish_cmd import publish_run, record_verdict
 from .verify_cmd import output_profile_name
+
+# What `_verify` returns when it killed verify, or when verify was killed outright.
+KILLED = 137
 
 log = get_logger("cli.job")
 
@@ -77,6 +81,14 @@ def add_parser(subparsers, parents) -> None:
         default=float(os.environ.get("LLMDV_RUN_BUDGET", "3000")),
         help="seconds before the run is stopped and published (env LLMDV_RUN_BUDGET; "
         "default 3000). Keep it below the Job's activeDeadlineSeconds",
+    )
+    command.add_argument(
+        "--stop-grace",
+        type=float,
+        default=float(os.environ.get("LLMDV_STOP_GRACE", "90")),
+        help="seconds verify has to record and publish once it is asked to stop, by the budget "
+        "or a signal, before it is killed (env LLMDV_STOP_GRACE; default 90). Keep it below "
+        "the pod's terminationGracePeriodSeconds, so the job can still publish and notify",
     )
     _add_analyze_flag(command)
     _add_compare_flags(command)
@@ -181,6 +193,17 @@ def cmd_job(args: argparse.Namespace) -> int:
         _notify(None, PREFLIGHT)
         return PREFLIGHT
     verify_code = _verify(args, run_dir, passthrough)
+    if verify_code == KILLED:
+        # Verify writes its verdict before it uploads. If it was killed while publishing,
+        # the verdict it recorded still stands, and the kill is only noted.
+        recorded = ((outcome.read(run_dir) or {}).get("verification") or {}).get("exit_code")
+        if isinstance(recorded, int) and not isinstance(recorded, bool):
+            log.warning(
+                "verify was killed (exit %d) after recording its verdict; keeping exit %d",
+                verify_code,
+                recorded,
+            )
+            verify_code = recorded
 
     # Compare BEFORE publishing, so comparison.md is part of the upload rather than a file
     # written into a pod's temporary directory after the upload has already gone. The
@@ -353,23 +376,55 @@ def _verify(args: argparse.Namespace, run_dir: Path, passthrough: list[str]) -> 
         *passthrough,
     ]  # fmt: skip
     child = subprocess.Popen(command)  # noqa: S603 -- our own interpreter and CLI
+    # When the run was first asked to stop. A later signal is passed on but keeps this time, so
+    # repeated signals cannot hold the grace period open.
+    stopping: list[float] = []
 
     # SIGTERM -- the pod being stopped -- is passed on, so verify stops, records and publishes.
     def forward(signum, frame) -> None:
+        if not stopping:
+            stopping.append(time.monotonic())
         if child.poll() is None:
             child.send_signal(signal.SIGTERM)
 
     signal.signal(signal.SIGTERM, forward)
     signal.signal(signal.SIGINT, forward)
-    try:
-        code = child.wait(timeout=args.budget)
-    except subprocess.TimeoutExpired:
-        log.warning("the run budget of %.0fs is spent; stopping the run", args.budget)
-        forward(signal.SIGTERM, None)
-        code = child.wait()
+    budget_ends = time.monotonic() + args.budget
+    while True:
+        if stopping:
+            deadline = stopping[0] + args.stop_grace
+        else:
+            deadline = budget_ends
+        try:
+            # In short slices, so a signal that arrives during the wait starts the grace period.
+            code = child.wait(timeout=max(0.0, min(deadline - time.monotonic(), _WAIT_SLICE_S)))
+            break
+        except subprocess.TimeoutExpired:
+            # The deadline was computed before the wait. A signal that arrived during the
+            # last slice starts the grace period, so look at the current state again.
+            now = time.monotonic()
+            if stopping:
+                if now < stopping[0] + args.stop_grace:
+                    continue
+            elif now < budget_ends:
+                continue
+            if stopping:
+                log.error(
+                    "verify did not stop within %.0fs of being asked to; killing it",
+                    args.stop_grace,
+                )
+                child.kill()
+                code = child.wait()
+                break
+            log.warning("the run budget of %.0fs is spent; stopping the run", args.budget)
+            forward(signal.SIGTERM, None)
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     return 128 - code if code < 0 else code
+
+
+# How often the wait for verify looks again at its deadline.
+_WAIT_SLICE_S = 0.5
 
 
 def _is_owned(arg: str) -> bool:

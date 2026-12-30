@@ -563,3 +563,55 @@ def test_compare_without_a_destination_is_named_before_the_run(tmp_path):
     assert outcome_of(tmp_path)["verification"]["exit_code"] == 0
     warned = result.stderr.index("the comparison will be skipped and the job will exit 2")
     assert warned < result.stderr.index("-- preflight")
+
+
+def wait_for_recorded_verdict(tmp_path, process):
+    deadline = time.monotonic() + 300
+    while time.monotonic() < deadline:
+        for path in (tmp_path / "work").glob("*/outcome.json"):
+            body = json.loads(path.read_text())
+            # outcome.json exists from the start of the run, with no verdict yet.
+            if (body.get("verification") or {}).get("exit_code") is not None:
+                return body
+        if process.poll() is not None:
+            pytest.fail("the job exited before verify recorded its verdict")
+        time.sleep(0.05)
+    process.kill()
+    process.wait(timeout=30)
+    pytest.fail("verify recorded no verdict within 300 seconds")
+
+
+def start_job(tmp_path, fleet, store, slack, *extra):
+    # Output goes to files: a full run logs more than a pipe holds, and nothing reads the
+    # pipes while the test waits for the verdict, so the job would block writing them.
+    return subprocess.Popen(  # noqa: S603 - fixed interpreter and args
+        job_command(tmp_path, fleet, *extra),
+        cwd=SRC.parent,
+        env=job_env(store, slack),
+        stdout=(tmp_path / "job.out").open("w"),
+        stderr=(tmp_path / "job.err").open("w"),
+    )
+
+
+def job_output(tmp_path):
+    return (tmp_path / "job.out").read_text() + (tmp_path / "job.err").read_text()
+
+
+@pytest.mark.parametrize(("failing", "verdict"), [(False, 0), (True, 1)])
+def test_a_verify_killed_while_publishing_keeps_its_recorded_verdict(tmp_path, failing, verdict):
+    """Verify records its verdict before it uploads; a kill during a stuck upload keeps it."""
+    with (
+        FakeFleet(abort_finish_reason=failing) as fleet,
+        FakeS3(hang_keys=("/results.jsonl", "/outcome.json"), hang_s=25) as store,
+        FakeSlack() as slack,
+    ):
+        process = start_job(tmp_path, fleet, store, slack, "--stop-grace", "3")
+        wait_for_recorded_verdict(tmp_path, process)
+        process.send_signal(signal.SIGTERM)
+        process.wait(timeout=240)
+
+    output = job_output(tmp_path)
+    outcome = outcome_of(tmp_path)
+    assert outcome["verification"]["exit_code"] == verdict, output
+    assert process.returncode == verdict, f"exit {process.returncode}\n{output}"
+    assert f"after recording its verdict; keeping exit {verdict}" in output
