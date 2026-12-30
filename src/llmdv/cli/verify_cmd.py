@@ -41,7 +41,10 @@ from ..evidence.outcome import (
     known_summary,
     now,
     read_results,
+    resumed,
+    unreachable,
 )
+from ..evidence.outcome import read as read_outcome
 from ..evidence.stack import stack_from_run
 from ..kube import KubeContext
 from ..log import setup as log_setup
@@ -91,6 +94,13 @@ def add_parser(subparsers, parents) -> None:
         default=None,
         help="parent directory for runs (default: ./runs); each run creates a fresh "
         "<profile>-<utc>-<unique-id> subdirectory",
+    )
+    verify.add_argument(
+        "--resume",
+        default=None,
+        metavar="RUN_DIR",
+        help="keep the passes of an earlier run and run every other selected case, in a new "
+        "run directory",
     )
     # The job parent reserves a fresh directory so it can recover a killed child's evidence.
     # This is not an alternate public output mode and must never accept an existing run.
@@ -425,7 +435,13 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
 
     selected = args.ingress or list(profile.ingress_ids)
     banner.start(profile, args.profile, selected, args, run_dir, notes, kube=kube)
-    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started_at = _window_start(args.resume)
+    if started_at is None:
+        log.error("--resume: %s has no readable start time in outcome.json", args.resume)
+        return USAGE
+    # Written before any case runs, so a killed run can still be resumed from the same point.
+    run.outcome.log_window_start = started_at
+    run.outcome.write(run_dir)
 
     if not args.skip_preflight:
         report = preflight.run(
@@ -479,11 +495,30 @@ def _verify(args: argparse.Namespace, run: _Run) -> int:
     )
     run.records, run.table = _summarise(run_dir, records, run.collected, run.profile)
     code = _map_pytest_exit(code, _SIGNALLED.is_set())
+    if code == TEST_FAILURES and unreachable(records):
+        return INTERRUPTED
     # Every failure was a local connection lost mid-run, its local port refusing connections:
     # the vantage point, not the fleet. A single real failure anywhere keeps exit 1.
     if code == TEST_FAILURES and environment_only(records):
         return PREFLIGHT
     return code
+
+
+def _window_start(resume: str | None) -> str | None:
+    """Where this run's log window starts, in the form `kubectl --since-time` takes.
+
+    A fresh run starts now. A resumed one keeps the first run's start, so a line logged during
+    any earlier run of the chain is still scanned. None when that start cannot be read.
+    """
+    value = now()
+    if resume:
+        earlier = read_outcome(Path(resume)) or {}
+        value = earlier.get("log_window_start") or earlier.get("started")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def show_preflight(
@@ -594,6 +629,10 @@ def _finish(args: argparse.Namespace, run: _Run, code: int) -> int:
         emit(f"  {_lost_line(lost)}")
     if code == PREFLIGHT and outcome.connection_lost:
         emit("  Every failure was a lost local connection -- your environment, not the fleet.")
+        emit("")
+    for entry in outcome.unreachable:
+        emit(f"  {_unreachable_line(entry)} Resume with: llmdv verify ... --resume {run_dir}")
+    if outcome.unreachable:
         emit("")
     if code != OK:
         return code
@@ -1128,6 +1167,8 @@ def _build_pytest_argv(
         argv += ["--llmdv-transcript-cap", str(args.transcript_cap)]
     if getattr(args, "artifact_sink", None):
         argv += ["--llmdv-artifact-sink", args.artifact_sink]
+    if getattr(args, "resume", None):
+        argv += ["--llmdv-resume", str(Path(args.resume).resolve())]
     if getattr(args, "verbose", 0) >= 1:
         argv += ["--llmdv-show-checks"]
     if args.kubeconfig:
@@ -1310,6 +1351,36 @@ def _lost_section(records: list[dict]) -> list[str]:
     ]
 
 
+def _unreachable_line(entry: dict) -> str:
+    """One plain sentence on a non-local ingress that stopped answering mid-run."""
+    return (
+        f"ingress {entry['ingress']!r} stopped answering after "
+        f"{entry['cases_before']} case(s), at {entry['case_id']}; "
+        f"{entry['cases_skipped']} later case(s) on it were skipped."
+    )
+
+
+def _unreachable_section(records: list[dict]) -> list[str]:
+    """summary.md's account of non-local ingresses that stopped answering mid-run, or nothing."""
+    given_up = unreachable(records)
+    if not given_up:
+        return []
+    return [
+        "## unreachable ingress",
+        "",
+        *[f"- {_unreachable_line(entry)}" for entry in given_up],
+        "",
+    ]
+
+
+def _resumed_lines(records: list[dict]) -> list[str]:
+    """summary.md header line noting when results were carried from an earlier run."""
+    info = resumed(records)
+    if not info:
+        return []
+    return [f"resumed: from {info['from']} ({info['carried']} case(s) carried)"]
+
+
 def _pod_log_section(collection) -> list[str]:
     """How to read the logs, or why there are none. Never both, and never neither.
 
@@ -1416,6 +1487,7 @@ def _summarise(
         f"profile: {records[0].get('profile')}",
         f"digest:  {records[0].get('profile_digest')}",
         f"run_id:  {records[0].get('run_id')}",
+        *_resumed_lines(records),
         "",
         *table,
         "",
@@ -1425,6 +1497,7 @@ def _summarise(
         *_known_lines(records, profile),
         "",
         *_lost_section(records),
+        *_unreachable_section(records),
         *_per_layer_counts(records, ingresses),
         *_delta_section(grid, ingresses),
         *_pod_log_section(collection),

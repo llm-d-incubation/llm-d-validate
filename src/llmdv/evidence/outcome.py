@@ -39,6 +39,8 @@ class Outcome:
     identity: dict[str, Any] = field(default_factory=dict)
     started: str = field(default_factory=now)
     finished: str | None = None
+    # Where the log scan starts: this run's start, or the first run's when resumed.
+    log_window_start: str | None = None
     profile: dict[str, str | None] = field(default_factory=dict)
     # Which ingress fronts which (profile/topology.py), so the alert feed can attribute a
     # failure without the profile. None until the profile has loaded.
@@ -54,6 +56,10 @@ class Outcome:
     preflight_problems: list[str] = field(default_factory=list)
     # Local ingresses whose connection was lost mid-run: see connection_lost() below.
     connection_lost: list[dict[str, Any]] = field(default_factory=list)
+    # Non-local ingresses that stopped answering mid-run: see unreachable() below.
+    unreachable: list[dict[str, Any]] = field(default_factory=list)
+    # When resumed from an earlier run: {"from": <source_run_id>, "carried": <count>}.
+    resumed: dict[str, Any] | None = None
     # Failures the profile's `known_failures` cover, by issue, and the ones whose fix should
     # already have landed. A subset of the failures above, never a deduction from them.
     known: dict[str, Any] = field(default_factory=dict)
@@ -68,6 +74,8 @@ class Outcome:
         self.counts, self.skips, self.failures = summarise(records)
         self.known = known_summary(records, entries)
         self.connection_lost = connection_lost(records)
+        self.unreachable = unreachable(records)
+        self.resumed = resumed(records)
         self.partial_evidence = sum(1 for record in records if record.get("partial_evidence"))
 
     def to_dict(self) -> dict[str, Any]:
@@ -156,6 +164,36 @@ def environment_only(records: list[dict[str, Any]]) -> bool:
     return bool(failed) and all(record.get("connection_lost") for record in failed)
 
 
+def unreachable(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each non-local ingress that stopped answering mid-run, in the order it happened."""
+    found: dict[str, dict[str, Any]] = {}
+    for index, record in enumerate(records):
+        ingress = record.get("unreachable")
+        if not ingress:
+            continue
+        if record.get("outcome") != "skip" and ingress not in found:
+            found[ingress] = {
+                "ingress": ingress,
+                "case_id": record.get("case_id"),
+                "variant": record.get("variant"),
+                "at": record.get("ts"),
+                "cases_before": index,
+                "cases_skipped": 0,
+            }
+        elif record.get("outcome") == "skip" and ingress in found:
+            found[ingress]["cases_skipped"] += 1
+    return list(found.values())
+
+
+def resumed(records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """When a run resumed an earlier run: its source run id and how many passes were carried."""
+    origins = [record["carried_from"] for record in records if record.get("carried_from")]
+    if not origins:
+        return None
+    # A chain of resumes can carry from several runs. Run ids sort oldest first.
+    return {"from": ", ".join(sorted(set(origins))), "carried": len(origins)}
+
+
 def _known_fields(record: dict[str, Any]) -> dict[str, Any]:
     """The label on a failure entry, in the same shape the record carries it."""
     known = record.get("known_failure") or {}
@@ -239,6 +277,13 @@ def _shape_problem(body: Any) -> str | None:
         isinstance(lost, list) and all(isinstance(entry, dict) for entry in lost)
     ):
         return "`connection_lost` is not a list of objects"
+    given_up = body.get("unreachable")
+    if given_up is not None and not (
+        isinstance(given_up, list) and all(isinstance(entry, dict) for entry in given_up)
+    ):
+        return "`unreachable` is not a list of objects"
+    if body.get("resumed") is not None and not isinstance(body["resumed"], dict):
+        return "`resumed` is not an object"
     problems = body.get("preflight_problems")
     if problems is not None and not (
         isinstance(problems, list) and all(isinstance(problem, str) for problem in problems)

@@ -91,11 +91,25 @@ def message(
             + (f" ({skip_detail})" if skip_detail else "")
         )
 
+    resumed = outcome.get("resumed") or {}
+    if resumed:
+        lines.append(
+            f"resumed from {_escape(str(resumed.get('from') or '?'))}: "
+            f"{resumed.get('carried', 0)} case(s) carried (evidence in that run)"
+        )
+
     for entry in lost:
         lines.append(
             f"- connection to {_escape(str(entry.get('ingress') or '?'))} lost at "
             f"{_escape(str(entry.get('case_id') or '?'))} after {entry.get('cases_before', 0)} "
             f"case(s); {entry.get('cases_skipped', 0)} later case(s) not run"
+        )
+
+    for entry in outcome.get("unreachable") or []:
+        lines.append(
+            f"- ingress {_escape(str(entry.get('ingress') or '?'))} stopped answering at "
+            f"{_escape(str(entry.get('case_id') or '?'))} after {entry.get('cases_before', 0)} "
+            f"case(s); {entry.get('cases_skipped', 0)} later case(s) skipped"
         )
 
     for problem in (outcome.get("preflight_problems") or [])[:3]:

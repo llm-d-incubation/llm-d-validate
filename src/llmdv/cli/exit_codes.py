@@ -47,7 +47,7 @@ EXITS = {
     ),
     INTERRUPTED: (
         "interrupted",
-        "stopped by SIGINT or SIGTERM, e.g. a run budget or a pod being stopped; "
+        "stopped by SIGINT or SIGTERM, or an ingress stopped answering mid-run; "
         "what finished is kept and published",
     ),
 }
