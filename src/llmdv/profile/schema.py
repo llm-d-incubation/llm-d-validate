@@ -630,6 +630,33 @@ class EffortRendering:
     surfaces: tuple[str, ...] = ("chat_completions",)
 
 
+@dataclass(frozen=True)
+class DisconnectPropagation:
+    """How to see a cancelled request leave the engine, for the disconnect_propagates cases.
+
+    The engines' own count of the requests they are running, read from `environment.metrics`.
+    The query and its idle value come from the profile: metric names and labels are a
+    deployment's, never llmdv's.
+    """
+
+    # PromQL for the requests the engines behind this ingress are running, as one series.
+    query: str
+    # What the query reads with no request of ours running. Higher before a case: someone else's
+    # traffic, so the case skips rather than judge a count it cannot attribute.
+    idle: float = 0.0
+    # Seconds for the query to count the request before the client cuts it. A request it never
+    # counts proves nothing about the cut, so that fails. Covers the scrape interval.
+    counted_within_s: float = 30.0
+    # Seconds after the cut by which the query must read idle again. Covers the scrape interval.
+    idle_within_s: float = 30.0
+    # Seconds between reads while waiting.
+    interval_s: float = 1.0
+    # The generation budget. Large enough that an uncancelled request is still generating when
+    # `counted_within_s` plus `idle_within_s` have passed, or a request that simply finished
+    # reads as cancelled.
+    max_tokens: int = 8192
+
+
 # What an unknown request element gets at an ingress: a field inside a conversation entry, a
 # content block or part type, a tool type, a request header, an anthropic-beta value. Each is
 # what a client release sends before any layer knows it. `unknown_item` is a Responses input
@@ -862,6 +889,7 @@ class Capabilities:
     anthropic_betas: tuple[str, ...] = ()
     background_responses: bool = False
     cache_reuse: CacheReuse | None = None
+    disconnect_propagation: DisconnectPropagation | None = None
     effort_rendering: EffortRendering | None = None
     # Declared disposition per Chat field probe in CHAT_FIELDS; an absent name skips undeclared.
     chat_fields: dict[str, str] = field(default_factory=dict)

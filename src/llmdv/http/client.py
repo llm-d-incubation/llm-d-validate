@@ -249,6 +249,7 @@ class RecordingClient:
         framing: bool = False,
         close_on_headers: bool = False,
         idle_timeout: float | None = None,
+        on_open: Callable[[], None] | None = None,
     ) -> tuple[Exchange, sse.Transcript]:
         """POST and read the response as server-sent events.
 
@@ -261,7 +262,8 @@ class RecordingClient:
         UTF-8 validity alongside the decoded events.
         `close_on_headers` closes a successful stream as soon as its headers arrive, before
         any event: during prefill on a long prompt. `idle_timeout` replaces `stream_idle` for this
-        one stream.
+        one stream. `on_open` runs once a successful stream's headers arrive, before any event is
+        read or `close_on_headers` closes it, while the request is still open.
         """
         url = f"{self.base_url}{path}"
         sent = httpx.Headers(self.default_headers)
@@ -297,6 +299,8 @@ class RecordingClient:
                 exchange.headers_s = time.monotonic() - started
                 exchange.status = response.status_code
                 exchange.response_headers = redact.redact_headers(dict(response.headers))
+                if on_open is not None and response.status_code < 400:
+                    on_open()
                 if close_on_headers and response.status_code < 400:
                     transcript.client_closed = True
                 elif response.status_code >= 400:

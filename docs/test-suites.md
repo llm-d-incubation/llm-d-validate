@@ -150,9 +150,9 @@ Tool calls, streamed arguments, parallel calls, results, loops; every call in sa
 <details>
 <summary>Streaming</summary>
 
-SSE framing, terminal events, `[DONE]` in the model's text, timing, disconnect then recover.
+SSE framing, terminal events, `[DONE]` in the model's text, timing, disconnect then recover, and whether a client's cut reaches the engine (`*.disconnect_propagates`: the engines' running count, read from a declared metrics query, must return to idle after a stream is closed after its headers or its first output, or a non-streaming request is abandoned).
 
-**Enabled by:** streaming surfaces; `transport.stream_budget`.
+**Enabled by:** streaming surfaces; `transport.stream_budget`; `disconnect_propagation` with `environment.metrics` for the cut cases, which run on an idle deployment and are excluded on shared fleets.
 
 </details>
 
@@ -294,7 +294,7 @@ as `undeclared` without sending a request.
 | Sanitized production-shaped prefix fixtures, cross-ingress render parity | Not built |
 | HTTP/2 framing | Not built: needs the `h2` package |
 | 429, 5xx and errors after a stream opens | Needs load or fault injection |
-| Generation continuing after the client disconnects | Needs engine metrics |
+| Generation continuing after the client disconnects | Built offline (`*.disconnect_propagates`, needs `disconnect_propagation` and `environment.metrics`); no deployment declares it until its query is measured on an idle one. The concurrent version (many cuts under load) is not built |
 | Header forwarding seen by the backend | Built, needs the instrument: deploy `python -m llmdv.instruments.header_echo` behind the gateway |
 
 Left out on purpose: unsafe HTTP methods on API paths, by policy. The real-client
